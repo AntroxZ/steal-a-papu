@@ -2255,29 +2255,29 @@ function fxAnimDark(now){
   DKR.forEach(r=>{r.rotation.z+=.02})}
 
 /* ===== DIVINO: aspecto angelical (aura azul, estrellitas blancas, estelas doradas, aureola y alas) ===== */
-const divHaloTex=cvTex(x=>{const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(235,248,255,.9)');g.addColorStop(.3,'rgba(110,190,255,.7)');g.addColorStop(.65,'rgba(40,110,255,.38)');g.addColorStop(1,'rgba(20,70,255,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
+const divHaloTex=cvTex(x=>{const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(150,200,255,.9)');g.addColorStop(.3,'rgba(40,100,255,.75)');g.addColorStop(.65,'rgba(15,40,200,.45)');g.addColorStop(1,'rgba(5,15,150,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
 const divGoldTex=cvTex(x=>{const g=x.createRadialGradient(64,64,4,64,64,62);g.addColorStop(0,'rgba(255,248,200,.7)');g.addColorStop(.45,'rgba(255,214,90,.35)');g.addColorStop(1,'rgba(255,190,60,0)');x.fillStyle=g;x.fillRect(0,0,128,128)});
 const divWingTex=(()=>{const c=document.createElement('canvas');c.width=c.height=256;const x=c.getContext('2d');
   for(let i=0;i<8;i++){x.save();x.translate(14,236);x.rotate(-.1-i*.16);const L=210-i*8,g=x.createLinearGradient(0,0,L,0);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.6,i%2?'rgba(190,225,255,.8)':'rgba(255,240,190,.8)');g.addColorStop(1,'rgba(120,190,255,0)');
     x.fillStyle=g;x.beginPath();x.ellipse(L/2,0,L/2,15-i*.5,0,0,7);x.fill();x.restore()}
   return new THREE.CanvasTexture(c)})();
 const AD=THREE.AdditiveBlending;
-const divRimMat=new THREE.MeshBasicMaterial({color:0xffffff,side:THREE.BackSide,transparent:true,opacity:.55,blending:AD,depthWrite:false});
-const divAuraMat=new THREE.MeshBasicMaterial({color:0x2f8dff,side:THREE.BackSide,transparent:true,opacity:.5,blending:AD,depthWrite:false});
-const divAura2Mat=new THREE.MeshBasicMaterial({color:0x9fe0ff,side:THREE.BackSide,transparent:true,opacity:.34,blending:AD,depthWrite:false});
+const divRimMat=new THREE.MeshBasicMaterial({color:0x8fd2ff,side:THREE.BackSide,transparent:true,opacity:.55,blending:AD,depthWrite:false});
+const divAuraMat=new THREE.MeshBasicMaterial({color:0x1646ff,side:THREE.BackSide,transparent:true,opacity:.5,blending:AD,depthWrite:false});
+const divAura2Mat=new THREE.MeshBasicMaterial({color:0x2a7bff,side:THREE.BackSide,transparent:true,opacity:.34,blending:AD,depthWrite:false});
 const divHaloMat=new THREE.SpriteMaterial({map:divHaloTex,transparent:true,blending:AD,depthWrite:false,fog:false,toneMapped:false});
 const divGoldMat=new THREE.SpriteMaterial({map:divGoldTex,transparent:true,blending:AD,depthWrite:false,fog:false,toneMapped:false});
 const divStarMat=new THREE.PointsMaterial({color:0xffffff,size:.38,map:sparkTex,transparent:true,blending:AD,depthWrite:false,fog:false});
-const divStarMat2=new THREE.PointsMaterial({color:0x9fe0ff,size:.62,map:sparkTex,transparent:true,blending:AD,depthWrite:false,fog:false});
+const divStarMat2=new THREE.PointsMaterial({color:0x5fa8ff,size:.62,map:sparkTex,transparent:true,blending:AD,depthWrite:false,fog:false});
 const divTrailMat=new THREE.PointsMaterial({color:0xffe08a,size:.5,map:sparkTex,transparent:true,blending:AD,depthWrite:false,fog:false});
-const divTrailMat2=new THREE.PointsMaterial({color:0x8fd4ff,size:.45,map:sparkTex,transparent:true,blending:AD,depthWrite:false,fog:false});
+const divTrailMat2=new THREE.PointsMaterial({color:0x3f86ff,size:.45,map:sparkTex,transparent:true,blending:AD,depthWrite:false,fog:false});
 const divWingMat=new THREE.MeshBasicMaterial({map:divWingTex,transparent:true,opacity:.9,side:THREE.DoubleSide,blending:AD,depthWrite:false});
-const divAura3Mat=new THREE.MeshBasicMaterial({color:0x1d55ff,side:THREE.BackSide,transparent:true,opacity:.28,blending:AD,depthWrite:false});
+const divAura3Mat=new THREE.MeshBasicMaterial({color:0x0b2bd8,side:THREE.BackSide,transparent:true,opacity:.28,blending:AD,depthWrite:false});
 const divRingMat=new THREE.MeshBasicMaterial({color:0xffd866,transparent:true,opacity:.95,blending:AD,depthWrite:false});
 const divRing2Mat=new THREE.MeshBasicMaterial({color:0xffffff,transparent:true,opacity:.8,blending:AD,depthWrite:false});
-const divPlateMat=new THREE.MeshBasicMaterial({color:0x7fb8ff});
+const divPlateMat=new THREE.MeshBasicMaterial({color:0x1a3fb0});
 const DVM=[],DVC=new Map(),DVS=[],DVR=[],DVW=[],DVT=[];
-function divBody(m){let c=DVC.get(m);if(!c){c=m.clone();c.color.setRGB(.95,1.05,1.25);DVM.push(c);DVC.set(m,c)}return c}
+function divBody(m){let c=DVC.get(m);if(!c){c=m.clone();c.color.setRGB(.28,.45,1.1);DVM.push(c);DVC.set(m,c)}return c}
 function divTrail(n,rad,H,mat){const pos=new Float32Array(n*3),geo=new THREE.BufferGeometry();geo.setAttribute('position',new THREE.BufferAttribute(pos,3));const pt=new THREE.Points(geo,mat);pt.frustumCulled=false;
   pt.userData={n,rad,H,o:Array.from({length:n},()=>Math.random()),a:Array.from({length:n},()=>Math.random()*6.283),sp:.16+Math.random()*.1};DVT.push(pt);if(DVT.length>90)DVT.splice(0,DVT.length-90);return pt}
 function addFxDiv(m,geo,sc,top,ab){
@@ -2303,18 +2303,18 @@ function makeDivModel(i,plain){
   return m}
 function fxAnimDiv(now){
   const T=now/1000,k=.5+.5*Math.sin(now/300),k2=Math.pow(Math.max(0,Math.sin(now/1100)),10);
-  DVM.forEach(m=>m.color.setRGB(.9+.16*k+.4*k2,1.0+.14*k+.35*k2,1.25+.22*k+.2*k2));
+  DVM.forEach(m=>m.color.setRGB(.24+.1*k+.45*k2,.4+.12*k+.45*k2,1.0+.2*k+.2*k2));
   divRimMat.opacity=.42+.25*k;divAuraMat.opacity=.62+.2*Math.sin(now/410);divAura2Mat.opacity=.3+.12*Math.sin(now/530+1);divAura3Mat.opacity=.24+.1*Math.sin(now/640+2);
   divHaloMat.opacity=.72+.28*Math.sin(now/350);divGoldMat.opacity=.5+.3*Math.sin(now/460+2);
   divStarMat.opacity=.65+.35*Math.sin(now/170);divStarMat2.opacity=.55+.45*Math.sin(now/230+1);divTrailMat.opacity=.8;divTrailMat2.opacity=.7;
   divRingMat.opacity=.8+.2*Math.sin(now/260);divWingMat.opacity=.78+.2*Math.sin(now/380);
-  divPlateMat.color.setRGB(.5+.2*k,.72+.15*k,1);
+  divPlateMat.color.setRGB(.1+.1*k,.25+.15*k,.8+.2*k);
   DVS.forEach((p,i)=>{p.rotation.y+=(i%2?-.006:.009);p.rotation.z=.12*Math.sin(now/1800+i)});
   DVR.forEach((r,i)=>{r.rotation.z+=.012;r.rotation.x=Math.PI/2+.1*Math.sin(now/700+i)});
   DVW.forEach(w=>{const u=w.userData;w.rotation.y=u.base-u.sd*(.16+.16*Math.sin(now/420+u.ph))});
   DVT.forEach(pt=>{const u=pt.userData,a=pt.geometry.attributes.position.array;for(let q=0;q<u.n;q++){const p=(T*u.sp+u.o[q])%1,ang=u.a[q]+p*7+T*.4,r=u.rad*(1-.45*p);a[q*3]=Math.cos(ang)*r;a[q*3+1]=p*u.H;a[q*3+2]=Math.sin(ang)*r}pt.geometry.attributes.position.needsUpdate=true})}
 function divW(x,txt,cx,cy,blur,pl){x.lineJoin='round';
-  x.shadowColor='#2f8dff';x.shadowBlur=blur*1.4;x.lineWidth=17;x.strokeStyle='rgba(50,140,255,'+(.85+.15*pl)+')';x.strokeText(txt,cx,cy);
+  x.shadowColor='#1a50ff';x.shadowBlur=blur*1.4;x.lineWidth=17;x.strokeStyle='rgba(20,70,235,'+(.9+.1*pl)+')';x.strokeText(txt,cx,cy);
   x.shadowColor='#ffd24a';x.shadowBlur=blur*.4;x.lineWidth=5;x.strokeStyle='#ffd66b';x.strokeText(txt,cx,cy);
   x.shadowColor='#ffffff';x.shadowBlur=6;x.fillStyle='#fff';x.fillText(txt,cx,cy);x.shadowBlur=0}
 function divSparkle(x,t){x.save();x.shadowBlur=0;for(let k=0;k<12;k++){const px=24+((k*211)%592),py=14+((k*97)%212),a=.5+.5*Math.sin(t/190+k*1.9),r=3+6*a;x.globalAlpha=a;x.fillStyle=k%3?'#fff':'#ffe08a';x.beginPath();x.moveTo(px,py-r);x.quadraticCurveTo(px+1,py-1,px+r,py);x.quadraticCurveTo(px+1,py+1,px,py+r);x.quadraticCurveTo(px-1,py+1,px-r,py);x.quadraticCurveTo(px-1,py-1,px,py-r);x.fill()}x.restore()}
