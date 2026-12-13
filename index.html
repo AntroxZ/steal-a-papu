@@ -1080,7 +1080,7 @@ body.hudnew #mis .misBar{border-color:#150a45}
   function exec(){
     set(.92,'PREPARANDO…');
     run('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',got.a,function(){
-      run('/data.440480c11b.js',got.b,function(){
+      run('/data.d785fc9b16.js',got.b,function(){
         set(.95,'INICIANDO…');
         setTimeout(function(){
           var ms=document.querySelectorAll('script[data-m]');
@@ -1090,7 +1090,7 @@ body.hudnew #mis .misBar{border-color:#150a45}
           var ff=document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,2500)})]):Promise.resolve();
           ff.then(function(){requestAnimationFrame(function(){requestAnimationFrame(fin)})})
         },40)})})}
-  one('a','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',603000,'a');one('b','/data.440480c11b.js',18849885,'b');
+  one('a','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',603000,'a');one('b','/data.d785fc9b16.js',18849885,'b');
   /* tope de seguridad: si algo se queda trabado, no dejar al jugador atrapado en la pantalla de carga */
   setTimeout(function(){if(ldr&&ldr.parentNode&&cur<1){set(1);ldr.className='out';setTimeout(function(){if(ldr&&ldr.parentNode)ldr.parentNode.removeChild(ldr)},700)}},240000);
 })();
@@ -3145,9 +3145,9 @@ function lpLeeks(on){
   if(!L){
     const [g,m]=LKM(),R=RG.R,sc=.6*hipsY/93.7;L=bones._lk=[];
     [['RightHand',2],['LeftHand',5]].forEach(([n,k])=>{
-      const ix=BI[n],a=new THREE.Vector3().fromArray(R.dirR[k]).normalize(),qa=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),a),ri=restQi[ix];
+      const ix=BI[n],fd=new THREE.Vector3().fromArray(R.dirR[k]).normalize(),a=new THREE.Vector3(0,0,1),qa=new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0,1,0),a),ri=restQi[ix];
       const mesh=new THREE.Mesh(g,m);mesh.scale.setScalar(sc);mesh.frustumCulled=false;
-      const off=a.clone().multiplyScalar(4*sc/.6).sub(new THREE.Vector3(0,LEEK.G*sc,0).applyQuaternion(qa));
+      const off=fd.clone().multiplyScalar(4*sc/.6).sub(new THREE.Vector3(0,LEEK.G*sc,0).applyQuaternion(qa));
       mesh.position.copy(off.applyQuaternion(ri));mesh.quaternion.copy(ri).multiply(qa);
       bones[ix].add(mesh);L.push(mesh)})}
   if(!L[0].visible)L.forEach(o=>o.visible=true)}
