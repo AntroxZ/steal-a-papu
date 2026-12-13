@@ -141,14 +141,26 @@ function readTok(t) {
 
 class Err extends Error { constructor(msg, code) { super(msg); this.code = code || 'err'; } }
 
+const BET_EXP = 40 * 60 * 1000, BET_REFUND_MS = 15000, BET_CLAIM_MS = 40000, BET_NOPAY_MS = 25 * 60 * 1000;
+const okRid = x => /^[a-z0-9]{6,16}$/.test(String(x || ''));
+/* mete un Papu en la base: su lugar de antes si esta libre, si no el primero libre. Devuelve false si la base esta llena */
+function betPlace(r, lvl, pref) {
+  const lim = Math.min(NSLOT, SLOTF * (r.fl || 1));
+  let s = (Number.isInteger(pref) && pref >= 0 && pref < lim && r.slots[pref] < 0) ? pref : -1;
+  if (s < 0) for (let i = 0; i < lim; i++) if (r.slots[i] < 0) { s = i; break; }
+  if (s < 0) return false;
+  r.slots[s] = lvl; touchCat(r); if (!r.cat[lvl]) r.cat[lvl] = Date.now();
+  return true;
+}
 /* ---- ingresos: el servidor calcula el dinero, el cliente no puede inventarlo ---- */
 function accrue(r, now) {
   const dms = Math.min(Math.max(now - (r.t || now), 0), MAX_DT), dt = dms / 1000;
+  if (r.esc && now - r.esc.ts > BET_EXP) r.esc = null;   /* apuesta abandonada: se pierde (no hay reembolso) */
   r.pt = (r.pt || 0) + dms;   /* tiempo jugado (ms), para la tabla de clasificación */
   let inc = 0; r.slots.forEach(l => { if (l >= 0) inc += INC[l] || 0; });
   r.money = Math.min(MAXM, r.money + inc * rbMult(r) * dt); r.t = now; r.seen = now; r.off = 0;
 }
-const view = r => ({ rb: r.rb | 0, nick: r.nick, skin: r.skin, money: Math.round(r.money * 100) / 100, slots: r.slots, aid: r.aid, held: r.held == null ? -1 : r.held, cat: r.cat || {}, deco: decoView(r), inv: Array.isArray(r.inv) ? r.inv : [], vol: r.vol || null, cmd: (r.cmd && Date.now() - r.cmd.ts < 90000) ? { id: r.cmd.id, on: r.cmd.on, age: Date.now() - r.cmd.ts } : null });
+const view = r => ({ esc: r.esc ? { rid: r.esc.rid, k: r.esc.k, a: r.esc.a || 0, l: r.esc.l == null ? -1 : r.esc.l } : null, rb: r.rb | 0, nick: r.nick, skin: r.skin, money: Math.round(r.money * 100) / 100, slots: r.slots, aid: r.aid, held: r.held == null ? -1 : r.held, cat: r.cat || {}, deco: decoView(r), inv: Array.isArray(r.inv) ? r.inv : [], vol: r.vol || null, cmd: (r.cmd && Date.now() - r.cmd.ts < 90000) ? { id: r.cmd.id, on: r.cmd.on, age: Date.now() - r.cmd.ts } : null });
 function decoView(r) { const d = r.dco || {}; return { o: Array.isArray(d.o) ? d.o : [], c: d.c | 0, f: d.f ? 1 : 0, n: r.fl || 1 }; }
 /* catálogo (bitácora): primera vez que colocaste cada Papu en tu base. Los Papus que ya tenías puestos antes del catálogo se anotan una sola vez */
 function touchCat(r) {
@@ -519,6 +531,69 @@ const actions = {
     if (!L.papus.every(([l, q]) => (cnt[l] || 0) >= q)) { await saveRec(r); throw Object.assign(new Err('Te faltan Papus en tu base para este Rebirth.', 'bad'), { st: view(r) }); }
     settleHeld(r); resetProgress(r); r.rb = n; r.rbt = Date.now();
     await saveRec(r); return { st: view(r) };
+  },
+  /* ===== APUESTAS DE PAPUKART =====
+     betlock: al confirmar, el servidor retira del jugador el dinero o el Papu apostado (queda en custodia).
+     betpay: el PERDEDOR (su propio cliente) entrega su apuesta al ganador (que debe tener una apuesta del mismo tipo en la misma carrera).
+     betclaim: el GANADOR cobra lo que le pagaron y recupera la suya. betrefund: solo en los primeros 15 s (si se cancela antes de correr). */
+  async betlock(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now());
+    if (!okRid(b.rid)) throw new Err('Jugada no válida.', 'bad');
+    if (r.esc) { await saveRec(r); throw Object.assign(new Err('Ya tienes una apuesta en curso.', 'bad'), { st: view(r) }); }
+    if (b.k === 'm') {
+      const a = Math.floor(+b.a);
+      if (!isFinite(a) || a < 1) throw new Err('Apuesta no válida.', 'bad');
+      if (a > r.money) { await saveRec(r); throw Object.assign(new Err('No tienes tanto dinero.', 'bad'), { st: view(r) }); }
+      r.money -= a; r.esc = { rid: b.rid, k: 'm', a, ts: Date.now() };
+    } else if (b.k === 'p') {
+      const slot = b.slot;
+      if (!Number.isInteger(slot) || slot < 0 || slot >= NSLOT || r.slots[slot] < 0) { await saveRec(r); throw Object.assign(new Err('Ese Papu ya no está en tu base.', 'bad'), { st: view(r) }); }
+      r.esc = { rid: b.rid, k: 'p', l: r.slots[slot], s: slot, ts: Date.now() }; r.slots[slot] = -1;
+    } else throw new Err('Jugada no válida.', 'bad');
+    await db('SET', 'bl:' + b.rid + ':' + r.aid, JSON.stringify({ k: r.esc.k, a: r.esc.a || 0 }), 'EX', 10800);
+    await saveRec(r); return { st: view(r) };
+  },
+  async betrefund(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now());
+    const e = r.esc;
+    if (!e || e.rid !== b.rid || Date.now() - e.ts > BET_REFUND_MS) { await saveRec(r); return { ok: false, st: view(r) }; }
+    r.esc = null;
+    if (e.k === 'm') r.money += e.a; else if (!betPlace(r, e.l, e.s)) { /* base llena: imposible en la practica (su lugar sigue libre) */ }
+    await db('DEL', 'bl:' + b.rid + ':' + r.aid);
+    await saveRec(r); return { ok: true, st: view(r) };
+  },
+  async betpay(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now());
+    const aid = String(b.to || ''), e = r.esc;
+    if (!e || e.rid !== b.rid || !/^[A-Za-z0-9_-]{4,16}$/.test(aid)) { await saveRec(r); return { ok: false, st: view(r) }; }
+    let bv = null; try { bv = JSON.parse(await db('GET', 'bl:' + e.rid + ':' + aid)); } catch (er) {}
+    if (!bv || bv.k !== e.k || aid === r.aid) { await saveRec(r); return { ok: false, st: view(r) }; }
+    r.esc = null;
+    let item;
+    if (e.k === 'm') { const pay = Math.min(e.a, bv.a); r.money += e.a - pay; item = { rid: e.rid, k: 'm', a: pay }; }
+    else item = { rid: e.rid, k: 'p', l: e.l };
+    await db('RPUSH', 'pz:' + aid, JSON.stringify(item)); await db('EXPIRE', 'pz:' + aid, 3 * 86400);
+    await saveRec(r); return { ok: true, st: view(r) };
+  },
+  async betclaim(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now());
+    if (!okRid(b.rid)) throw new Err('Jugada no válida.', 'bad');
+    const e = (r.esc && r.esc.rid === b.rid) ? r.esc : null, age = e ? Date.now() - e.ts : 1e12;
+    if (e && age < BET_CLAIM_MS) { await saveRec(r); throw Object.assign(new Err('La carrera aún no termina.', 'bad'), { st: view(r) }); }
+    const key = 'pz:' + r.aid, keep = [], mine = [];
+    for (let i = 0; i < 40; i++) { const x = await db('LPOP', key); if (!x) break; let it = null; try { it = JSON.parse(x); } catch (er) {} if (it && it.rid === b.rid) mine.push(it); else if (it) keep.push(x); }
+    for (const x of keep) await db('RPUSH', key, x);
+    const out = { m: 0, got: [], lost: [], back: false };
+    if (e && (mine.length || age >= BET_NOPAY_MS)) {   /* recupera su propia apuesta solo si ya le pagaron (o pasaron 25 min sin que nadie la pague) */
+      r.esc = null; out.back = true;
+      if (e.k === 'm') r.money += e.a; else if (!betPlace(r, e.l, e.s)) out.lost.push(e.l);
+      await db('DEL', 'bl:' + b.rid + ':' + r.aid);
+    }
+    for (const it of mine) {
+      if (it.k === 'm') { r.money = Math.min(MAXM, r.money + it.a); out.m += it.a; }
+      else if (betPlace(r, it.l)) out.got.push(it.l); else out.lost.push(it.l);
+    }
+    await saveRec(r); return { ok: out.back || mine.length > 0, wait: !!e && !out.back, res: out, st: view(r) };
   },
   async clear(b) { const r = await userFromTok(b.tok); accrue(r, Date.now()); r.slots = emptySlots(); await saveRec(r); return { st: view(r) }; },
   /* "Reiniciar todo" ya no existe para los jugadores: solo el admin reinicia cuentas (aclear) */
