@@ -5338,7 +5338,7 @@ function rkRespawn(c){
   c.hold=.9;c.fT=0;c.gapT=0;c.rs=[];c.inv=2;c.rsp=1;c.q=null;c.fell=(c.fell||0)+1}
 function stepCar(c,inp,dt){
   /* destruida (nitro + velocidad): inmovil 3 s y reaparece en el mismo punto */
-  if(c.dead>0){c.dead-=dt;c.v=0;c.nit=false;c.ss=false;c.drift=0;c.boost=0;c.spin=0;c.sa=0;
+  if(c.dead>0){c.dead-=dt;c.v=0;c.nit=false;c.ss=false;c.nT=0;c.drift=0;c.boost=0;c.spin=0;c.sa=0;
     if(c.dead<=0){c.dead=0;c.dmI=2.6;c.hold=.45;c.dmR=1;c.q=null;c.hit=0;c.vy=0;c.vyp=0;c.air=0;c.pitch=0;c.roll=0;c.y=rkHt(TK,c.u)}return}
   if(c.dmI>0)c.dmI-=dt;
   if(c.fT>0){inp={th:0,st:0,dr:0,ni:0};c.fT-=dt;if(c.fT<=0){rkRespawn(c);return}}
@@ -5349,7 +5349,9 @@ function stepCar(c,inp,dt){
   c.sa+=((c.air?inp.st*.35:inp.st)-c.sa)*Math.min(1,dt*(Math.abs(inp.st)>Math.abs(c.sa)?7:11));
   /* nitro */
   c.nit=!!inp.ni&&c.en>.02&&th>=0&&c.v>8;
-  c.ss=c.nit&&c.v>=S.vmax*RK_SS;
+  /* supersonico: 3 s seguidos con nitro y a buena velocidad; si el turbo se acaba dura 1.2 s mas mientras sigas rapido */
+  if(c.nit)c.nT=(c.nT||0)+dt;else c.nT=0;
+  {const fast=c.v>=S.vmax*.9;if(c.nit&&c.nT>=3&&fast){c.ss=true;c.ssT=1.2}else if(c.ss&&fast&&c.en<=.03&&((c.ssT-=dt)>0)){}else c.ss=false}
   if(c.nit){c.en=Math.max(0,c.en-dt*.30);c.enT=0}else{c.enT+=dt;if(c.enT>.9)c.en=Math.min(1,c.en+dt*.11)}
   if(c.boost>0)c.boost-=dt;
   let vmax=S.vmax*(off?.55:1)*(c.nit?1.34:1)*(c.boost>0?1.26:1)*(1+.07*(c.dft||0))*(c.rb||1)*(c.sk||1);
@@ -5428,7 +5430,7 @@ function carsCollide(a){   /* 2 circulos por auto; se separan por completo y el 
     const da=fa[0]*nx+fa[1]*nz,db=-(fb[0]*nx+fb[1]*nz);   /* >0: ese auto "mira" al otro */
     const rel=Math.abs(A.v-B.v);
     /* demolicion estilo Rocket League: con nitro y a velocidad supersonica, quien choque de frente explota */
-    {const sA=A.nit&&A.v>=A.st.vmax*RK_SS&&da>.3,sB=B.nit&&B.v>=B.st.vmax*RK_SS&&db>.3,okA=sA&&!B.tr&&!B.remote&&!(B.dmI>0),okB=sB&&!A.tr&&!A.remote&&!(A.dmI>0);
+    {const sA=A.ss&&da>.3,sB=B.ss&&db>.3,okA=sA&&!B.tr&&!B.remote&&!(B.dmI>0),okB=sB&&!A.tr&&!A.remote&&!(A.dmI>0);
       let at=null,vi=null;if(okA&&(!okB||A.v>=B.v)){at=A;vi=B}else if(okB){at=B;vi=A}
       if(vi){vi.dead=3;vi.demBy=at;vi.dmE=1;at.kills=(at.kills||0)+1;vi.v=0}}
     if(da>.35&&A.v>B.v)A.v=Math.max(B.v*.96,A.v-(A.v-B.v)*.5-2);
@@ -6001,11 +6003,11 @@ function rcGrid(){
     if(me){c.name=userName||'Tú';RC.me=c}
     else if(remote){c.name=hh.name;c.remote=1;c.pid=hh.pid;c.aid=hh.aid;c.tx=pt.x;c.tz=pt.z;c.ty=0;c.th=h;c.tp=0;c.have=0;mp.rem[hh.pid]=c;
       let av=RC.rav[hh.pid];if(!av||av.skin!==hh.skin){if(av){try{av.g.parent&&av.g.parent.remove(av.g)}catch(e){}}av=makeAvatar(hh.skin|0,c.name);av.skin=hh.skin|0;RC.rav[hh.pid]=av}
-      c.av=av;av.g.visible=true;av.mode='sit';av.speed=0;c.car.g.add(av.g);{const mt=c.car.mt,s=mt.seat,ds=mt.ds;av.g.scale.setScalar(ds);av.g.position.set(s[0],s[1]-.57*ds,s[2]);av.g.rotation.y=0;av.ns.scale.set(5,1.25,1)}}
+      c.av=av;av.g.visible=true;av.mode='sit';av.speed=0;c.car.g.add(av.g);{const mt=c.car.mt,s=mt.seat,ds=mt.ds;av.g.scale.setScalar(ds*AVK);av.g.position.set(s[0],s[1]-.57*ds*AVK,s[2]);av.g.rotation.y=0;av.ns.scale.set(5/AVK,1.25/AVK,1)}}
     else{c.name=names[bi%names.length];const skin=skins[bi%5];bi++;
       let av=RC.bots[bi-1];if(!av||av.skin!==skin){if(av){try{av.g.parent&&av.g.parent.remove(av.g)}catch(e){}}av=makeAvatar(skin,c.name);av.skin=skin;RC.bots[bi-1]=av}
       c.av=av;av.g.visible=true;av.mode='sit';av.speed=0;c.car.g.add(av.g);
-      const mt=c.car.mt,s=mt.seat,ds=mt.ds;av.g.scale.setScalar(ds);av.g.position.set(s[0],s[1]-.57*ds,s[2]);av.g.rotation.y=0;av.ns.scale.set(5,1.25,1);
+      const mt=c.car.mt,s=mt.seat,ds=mt.ds;av.g.scale.setScalar(ds*AVK);av.g.position.set(s[0],s[1]-.57*ds*AVK,s[2]);av.g.rotation.y=0;av.ns.scale.set(5/AVK,1.25/AVK,1);
       /* personalidad del bot (como en Mario Kart): los hay novatos y pros segun la dificultad */
       const D=RC_BOT[RC.diff],f=RC_BF[bi-1];c.bf=f;c.sk=D.lo+(D.hi-D.lo)*f;
       c.lane0=(Math.random()-.5)*(18-8*f);c.lw=D.lw*(1.15-.6*f);c.ph=Math.random()*6;c.dk=Math.random()<D.dk*(.35+.9*f);c.nitMin=D.nit-.3*f;c.mis=D.mis*(1.2-f);c.ic=Math.random()*3}
@@ -6013,7 +6015,7 @@ function rcGrid(){
   RC.cars=cars;RC.t=0;RC.fin=0;RC.st='cd';RC.cdT=0;RC.fr=0;
   RC.tr.forEach((c,k)=>{if(!c.i0)c.i0={x:c.x,z:c.z,h:c.h,u:c.u};Object.assign(c,mkCar('tuk',c.i0.x,c.i0.z,c.i0.h),{q:null,u:c.i0.u,tot:0,tr:1,sk:.8,lane0:c.lane0,lw:0,ph:k,dk:0,nitMin:9,y:rkH(c.i0.u)});c.mesh.position.set(c.x,c.y,c.z)});
   const m=RC.me;
-  player.visible=true;player.scale.setScalar(m.car.mt.ds);player.rotation.order='YXZ';mode='sit';modeT=0;
+  player.visible=true;player.scale.setScalar(m.car.mt.ds*AVK);player.rotation.order='YXZ';mode='sit';modeT=0;
   RC.orb={yaw:0,pit:0,act:0};RC.ssv=0;RC.ch=m.h;RC.cx=RK.CX+m.x-Math.sin(m.h)*22;RC.cz=RK.CZ+m.z-Math.cos(m.h)*22;RC.cy=9;RC.fov=62;
   rcEngine(true);$('rcHud').style.display='block';$('rcCd').style.display='flex';$('rcCd').textContent='';$('rcCd').className='';
   if(MOB)$('rcBtns').style.display='block';
@@ -6047,11 +6049,21 @@ function rcUseItem(c){
   if(it==='turbo'){c.boost=Math.max(c.boost,1.8);if(c.me)rcMsg('¡TURBO!','#ffd23a')}
   else if(it==='nitro'){c.en=1;c.boost=Math.max(c.boost,.9);if(c.me)rcMsg('¡SÚPER NITRO!','#7cf5ff')}
   else if(it==='banana'){const bx=c.x-Math.sin(c.h)*5.4,bz=c.z-Math.cos(c.h)*5.4;let bid;if(c.me&&RC.mp){bid=NET.pid*1000+((RC.bnC=(RC.bnC||0)+1)%999);rcSend({k:'bn',x:Math.round(bx*10)/10,z:Math.round(bz*10)/10,id:bid})}rcDropBanana(bx,bz,c.y,bid);if(c.me)rcMsg('¡Plátano soltado!','#ffe14a')}}
+const AVK=1.4;   /* tamano extra de las skins dentro del auto */
+let _auM=null;
+function rcAura(c,dt){
+  let a=c.aura;
+  if(!a){if(!c.ss)return;if(!_auM){_auM={b:new THREE.MeshBasicMaterial({color:0xa63cff,transparent:true,opacity:.3,blending:THREE.AdditiveBlending,depthWrite:false,side:THREE.DoubleSide}),t:new THREE.MeshBasicMaterial({color:0xd08bff,transparent:true,opacity:.35,blending:THREE.AdditiveBlending,depthWrite:false}),sg:new THREE.SphereGeometry(4,16,12),cg:new THREE.ConeGeometry(2.8,11,14,1,true)};_auM.cg.rotateX(-Math.PI/2)}
+    const g=new THREE.Group(),s=new THREE.Mesh(_auM.sg,_auM.b),t=new THREE.Mesh(_auM.cg,_auM.t);s.scale.set(1.05,.75,1.9);s.position.set(0,1.6,1);t.position.set(0,1.6,-7.5);g.add(s);g.add(t);g.visible=false;c.car.g.add(g);a=c.aura={g,s,t,k:0}}
+  a.k+=((c.ss?1:0)-a.k)*Math.min(1,dt*9);
+  if(a.k<.02){a.g.visible=false;return}
+  a.g.visible=true;const p=1+.07*Math.sin(performance.now()/55);a.g.scale.setScalar(a.k*p);a.t.scale.set(1,1,1+.25*Math.sin(performance.now()/40))}
 function rcPlaceCar(c,dt){
+  rcAura(c,dt);
   const g=c.car.g;c.roll=(c.roll||0)+(((c.air||c.fT>0)?0:(c.rollT||0))-(c.roll||0))*Math.min(1,dt*7);g.position.set(c.x,c.y,c.z);g.rotation.set(-c.pitch,c.h,c.roll);
   const car=c.car,vr=Math.abs(c.v)/c.st.vmax;
   if(c.spin>0)c.spA+=dt*14;else c.spA+=(Math.round(c.spA/6.2832)*6.2832-c.spA)*Math.min(1,dt*10);
-  car.body.rotation.y=c.spA;
+  car.body.rotation.y=c.spA;if(c.av&&c.av.mode==='sit')c.av.g.rotation.y=c.spA;
   car.body.rotation.z+=((-c.sa*vr*.07*(c.drift?1.8:1))-car.body.rotation.z)*Math.min(1,dt*8);
   car.body.rotation.x+=(((c.bk?.025:0)-(c.nit?.018:0))-car.body.rotation.x)*Math.min(1,dt*6);
   const spin=c.v/car.wr*dt;car.wheels.forEach(w=>{w.sp.rotation.x+=spin;if(w.front)w.st.rotation.y=c.sa*.5});
@@ -6161,8 +6173,8 @@ function raceTick(now,dt){
     if(c.av){if(((RC.fr+i)&1)===0)animateAv(c.av,dt*2);const d=Math.hypot(c.x-me.x,c.z-me.z);c.av.ns.visible=d<110}});
   rcPsTick(RC.smoke,dt,-2.5);rcPsTick(RC.spark,dt,22);
   /* tu avatar sentado en el auto (sigue la inclinacion y los saltos) */
-  {const g=me.car.g,mt=me.car.mt,s=mt.seat,ds=mt.ds,v=new THREE.Vector3(s[0],s[1]-.57*ds,s[2]);g.updateMatrixWorld(true);g.localToWorld(v);
-   player.position.copy(v);player.rotation.order='YXZ';player.rotation.set(-me.pitch,me.h,me.roll||0);player.scale.setScalar(ds);
+  {const g=me.car.g,mt=me.car.mt,s=mt.seat,ds=mt.ds,v=new THREE.Vector3(s[0],s[1]-.57*ds*AVK,s[2]);g.updateMatrixWorld(true);g.localToWorld(v);
+   player.position.copy(v);player.rotation.order='YXZ';player.rotation.set(-me.pitch,me.h+(me.spA||0),me.roll||0);player.scale.setScalar(ds*AVK);
    heading=me.h;mode='sit';modeT=0;py=0;vy=0;speed=0;gY=0}
   /* camara de persecucion */
   {const k=RC.fr<2?1:Math.min(1,dt*(me.drift?3.4:6.2));RC.ch+=wrapA(me.h-RC.ch)*k;
@@ -6233,7 +6245,7 @@ function raceExit(){const _q=document.getElementById('rcQuit');if(_q)_q.remove()
  const ok=()=>RC.on&&(RC.st==='go'||RC.st==='cd'||RC.st==='fin');
  addEventListener('contextmenu',e=>{if(RC.on)e.preventDefault()});
  addEventListener('pointerdown',e=>{if(!ok())return;const t=e.target;if(e.pointerType==='mouse'?e.button!==2:!(t&&t.tagName==='CANVAS'))return;ap=e.pointerId;lx=e.clientX;ly=e.clientY;o().act=1;if(e.pointerType==='mouse')e.preventDefault()},true);
- addEventListener('pointermove',e=>{if(ap!==e.pointerId||!ok())return;const q=o();q.yaw=Math.max(-3.1,Math.min(3.1,q.yaw-(e.clientX-lx)*.008));q.pit=Math.max(-.35,Math.min(.9,q.pit+(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY});
+ addEventListener('pointermove',e=>{if(ap!==e.pointerId||!ok())return;const q=o();q.yaw=Math.max(-3.1,Math.min(3.1,q.yaw+(e.clientX-lx)*.008));q.pit=Math.max(-.35,Math.min(.9,q.pit-(e.clientY-ly)*.005));lx=e.clientX;ly=e.clientY});
  const up=e=>{if(ap!==e.pointerId)return;ap=null;o().act=0};addEventListener('pointerup',up,true);addEventListener('pointercancel',up,true);addEventListener('blur',()=>{ap=null;o().act=0})}
 [['rbGas','gas'],['rbBrk','brk'],['rbDr','dr'],['rbNi','ni'],['rbIt','it']].forEach(([id,k])=>{const e=$(id);
   e.addEventListener('pointerdown',ev=>{ev.preventDefault();RC.m[k]=1;e.classList.add('on');try{e.setPointerCapture(ev.pointerId)}catch(_){}});
