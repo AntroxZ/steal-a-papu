@@ -6765,10 +6765,10 @@ function fnSchedule(){
 }
 
 /* mientras corres o juegas al ritmo no se dibuja el pueblo (se esconde y se restaura al salir): muchos mas FPS */
-const WH={on:0,l:[]};
+const WLDH={on:0,l:[]};
 function worldHide(on,keep){
-  if(on){if(WH.on)return;WH.on=1;WH.l=[];scene.children.forEach(o=>{if(o===cam||o.isLight||(keep&&keep.indexOf(o)>=0))return;if(o.visible){o.visible=false;WH.l.push(o)}})}
-  else{if(!WH.on)return;WH.on=0;WH.l.forEach(o=>{o.visible=true});WH.l=[]}}
+  if(on){if(WLDH.on)return;WLDH.on=1;WLDH.l=[];scene.children.forEach(o=>{if(o===cam||o.isLight||(keep&&keep.indexOf(o)>=0))return;if(o.visible){o.visible=false;WLDH.l.push(o)}})}
+  else{if(!WLDH.on)return;WLDH.on=0;WLDH.l.forEach(o=>{o.visible=true});WLDH.l=[]}}
 /* ---------- tabla de notas (la misma para los dos jugadores: es determinista) ---------- */
 function fnRng(seed){let a=seed>>>0;return()=>{a=(a+0x6D2B79F5)>>>0;let t=a;t=Math.imul(t^(t>>>15),t|1);t^=t+Math.imul(t^(t>>>7),t|61);return((t^(t>>>14))>>>0)/4294967296}}
 /* dif: 0 facil, 1 medio, 2 dificil. Devuelve las notas ordenadas por tiempo. who: 0 anfitrion, 1 invitado */
