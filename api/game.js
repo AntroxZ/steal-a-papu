@@ -431,7 +431,9 @@ const actions = {
     if (!okCode(b.code)) throw new Err('Jugada no válida.', 'bad');
     if (t.adm && b.force && await rmDead()) { await db('SET', 'rm', b.code, 'EX', RM_TTL); return { rc: b.code, won: true }; }   /* sala muerta: el admin la reemplaza; si hay gente jugando, el admin se une a ella */
     if ((await db('SET', 'rm', b.code, 'NX', 'EX', RM_TTL)) === 'OK') return { rc: b.code, won: true };
-    const cur = await db('GET', 'rm'); return { rc: cur || b.code, won: !cur, w: cur ? Math.max(0, +(await db('PTTL', 'rm')) || 0) : 0 };   /* w = cuánto le queda a la sala registrada (ms): el cliente sabe si el anfitrión está vivo o la sala es fantasma */
+    const cur = await db('GET', 'rm');
+    /* el anfitrion anterior (yo mismo) vuelve a entrar: su sala ya no existe porque su pestaña se cerró; la retoma al instante */
+    if (cur && b.prev && okCode(b.prev) && cur === b.prev) { await db('SET', 'rm', b.code, 'EX', RM_TTL); return { rc: b.code, won: true }; } return { rc: cur || b.code, won: !cur, w: cur ? Math.max(0, +(await db('PTTL', 'rm')) || 0) : 0 };   /* w = cuánto le queda a la sala registrada (ms): el cliente sabe si el anfitrión está vivo o la sala es fantasma */
   },
   /* latido del anfitrión cuando su pestaña está oculta (el sync normal no corre oculto) */
   async hb(b) {
