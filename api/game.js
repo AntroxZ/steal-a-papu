@@ -543,7 +543,7 @@ const actions = {
     if (!okRid(b.rid)) throw new Err('Jugada no válida.', 'bad');
     if (r.esc) { await saveRec(r); throw Object.assign(new Err('Ya tienes una apuesta en curso.', 'bad'), { st: view(r) }); }
     if (b.k === 'm') {
-      const a = Math.floor(+b.a);
+      const a = Math.floor(+b.amt);
       if (!isFinite(a) || a < 1) throw new Err('Apuesta no válida.', 'bad');
       if (a > r.money) { await saveRec(r); throw Object.assign(new Err('No tienes tanto dinero.', 'bad'), { st: view(r) }); }
       r.money -= a; r.esc = { rid: b.rid, k: 'm', a, ts: Date.now() };
