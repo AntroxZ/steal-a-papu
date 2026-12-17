@@ -1708,6 +1708,7 @@ function groundY(x,z,ref){
     }
     if(b.nf>1&&lx>=14&&lx<=22.6){const y=stairY(b,lx,zl,ref);if(y>best)best=y}
   }
+  if(window.__ringOK){const rh=ringH(x,z,ref);if(rh>best)best=rh}
   return best;
 }
 /* los rectangulos solidos pueden llevar rango de altura [y0,y1]: asi las paredes de un piso no estorban en otro */
@@ -5554,7 +5555,8 @@ try{const mer=(parts)=>{const P=[],C=[];parts.forEach(([g0,c,sh])=>{const g=g0.i
   for(let gx=-384;gx<=384;gx+=STEP)for(let gz=-384;gz<=384;gz+=STEP){
     const x=gx+(rn()-.5)*STEP*.85,z=gz+(rn()-.5)*STEP*.85,k=rn(),t=rn();
     if(k>.86)continue;if(Math.max(Math.abs(x),Math.abs(z))>235&&rn()>.3)continue;
-    if(x>-158&&x<158&&z>-100&&z<140)continue;                       /* zona jugable + margen */
+    if(x>-158&&x<158&&z>-100&&z<140)continue;
+    if(x>-300&&x<200&&z>-122&&z<162)continue;                       /* zona jugable + margen */
     if(x<-130&&x>-262&&z>-85&&z<125)continue;                       /* no tapar el cartel ni a Freddy */
     if(Math.abs(x)>394||Math.abs(z)>394)continue;
     const sc=.9+rn()*.9,ry=rn()*6.283,tn=.85+rn()*.3;
@@ -6103,7 +6105,7 @@ setTimeout(()=>{try{p3Load(garBuild)}catch(e){console.warn('garage',e)}},1500);
 const GDV={on:0,sel:0,id:null,car:null,x:0,z:0,h:0,v:0,y:0,sa:0,rl:0,pt:0,nit:0,hold:0,pp:new THREE.Vector3(),ci:-1,st:'',t:0,prev:null,parked:0,cin:0,sendT:0,spA:0,flames:0};
 const GCARS=['mclaren','inc','oct','kart'],GCN={mclaren:'McLaren F1',inc:'Incredibile',oct:'Octane',kart:'Papu Kart'},GCC={mclaren:['#ff8a1f','#c44a00'],inc:['#2f9bff','#154fb0'],oct:['#9a5cff','#5527b8'],kart:['#2fd45b','#12843a']};
 const GRM={};   /* autos estacionados / manejados de otros jugadores */
-const MAPB={x0:-238,x1:135,z0:-80,z1:120};
+const MAPB={x0:-282,x1:182,z0:-108,z1:148};
 function garPad(){const w=garW(6.8,-3.4);return{x:w[0],z:w[1]}}
 function garFront(){const w=garW(6.77,4.6);return{x:w[0],z:w[1]}}
 function garNearPad(){if(!GAR.ready)return false;const p=garPad(),q=player.position;return Math.hypot(q.x-p.x,q.z-p.z)<3.6}
@@ -6200,7 +6202,8 @@ function garLeave(){   /* bajarse: el auto queda estacionado */
   player.position.x=GDV.x+sx*3.6;player.position.z=GDV.z+sz*3.6;player.position.y=0;gY=0;py=0;vy=0;speed=0;mode='ground';heading=h;yaw=h+Math.PI;camT=camD=17.5;
   garUiShow();gcarSend(1)}
 function garSeatOff(){player.scale.setScalar(1);player.rotation.set(0,0,0);player.rotation.order='XYZ';player.visible=true;try{nameSpr&&(nameSpr.visible=true)}catch(e){}$g('gRing').style.display='none';$g('gHint').style.display='none';$g('gBt').style.height=0;$g('gBb').style.height=0;$g('gTitle').style.opacity=0;if(MOB){try{$('rcBtns').style.display='none'}catch(e){}}}
-function garSend(){   /* Mandar al garage: el auto desaparece */
+function garSend(){
+  GDV.y=0;GDV.pt=0;   /* Mandar al garage: el auto desaparece */
   if(GDV.on){garLeave();const f=garFront();player.position.x=f.x;player.position.z=f.z}
   if(GDV.car){scene.remove(GDV.car.g);GDV.car=null}
   GDV.parked=0;GDV.on=0;garUiShow();gcarSend(0);toast('Auto guardado en el garage')}
@@ -6223,27 +6226,29 @@ function garPhys(dt){
   GDV.h+=GDV.sa*tr*dt*(GDV.v>=0?1:-1);
   const nx=GDV.x+Math.sin(GDV.h)*GDV.v*dt,nz=GDV.z+Math.cos(GDV.h)*GDV.v*dt;
   const hit=(x,z)=>{const sh=Math.sin(GDV.h),ch=Math.cos(GDV.h);
-    return [[0,0],[2.5,0],[-2.3,0],[0,1.3],[0,-1.3],[2.2,1.2],[2.2,-1.2],[-2,1.2],[-2,-1.2]].some(o=>hitSolid(x+sh*o[0]+ch*o[1],z+ch*o[0]-sh*o[1],0,GDV.x+sh*o[0]+ch*o[1],GDV.z+ch*o[0]-sh*o[1]))};
+    return [[0,0],[2.5,0],[-2.3,0],[0,1.3],[0,-1.3],[2.2,1.2],[2.2,-1.2],[-2,1.2],[-2,-1.2]].some(o=>hitSolid(x+sh*o[0]+ch*o[1],z+ch*o[0]-sh*o[1],GDV.y,GDV.x+sh*o[0]+ch*o[1],GDV.z+ch*o[0]-sh*o[1]))};
   let mx=GDV.x,mz=GDV.z,blocked=false;
   if(!hit(nx,nz)){mx=nx;mz=nz}else if(!hit(nx,GDV.z)){mx=nx;blocked=true}else if(!hit(GDV.x,nz)){mz=nz;blocked=true}else blocked=true;
   if(blocked){if(Math.abs(GDV.v)>12)GDV.shk=.5;GDV.v*=-.18*0+.55}
   mx=Math.max(MAPB.x0,Math.min(MAPB.x1,mx));mz=Math.max(MAPB.z0,Math.min(MAPB.z1,mz));
-  GDV.x=mx;GDV.z=mz;GDV.nit=I.ni&&th>0&&vr>8?1:0;GDV.bk=th<0&&GDV.v>1;GDV.dr=I.dr&&vr>15&&Math.abs(GDV.sa)>.3;
+  GDV.x=mx;GDV.z=mz;
+  {const sh=Math.sin(GDV.h),ch=Math.cos(GDV.h),hf=ringH(mx+sh*2.4,mz+ch*2.4,GDV.y+2.6),hb=ringH(mx-sh*2.4,mz-ch*2.4,GDV.y+2.6),hc=ringH(mx,mz,GDV.y+2.6);GDV.y+=(hc-GDV.y)*Math.min(1,dt*12);GDV.pt+=(Math.atan2(hf-hb,4.8)-GDV.pt)*Math.min(1,dt*10);if(GDV.y<.02)GDV.y=0}
+  GDV.nit=I.ni&&th>0&&vr>8?1:0;GDV.bk=th<0&&GDV.v>1;GDV.dr=I.dr&&vr>15&&Math.abs(GDV.sa)>.3;
   return I}
 function garPlace(dt){
   const c=GDV.car,g=c.g,vr=Math.abs(GDV.v)/88,y=GDV.cinY||.0;
-  g.position.set(GDV.x,GDV.on&&GDV.st==='cin'&&GDV.t<1.6?.22:.05,GDV.z);g.rotation.set(0,GDV.h,0);
+  g.position.set(GDV.x,GDV.on&&GDV.st==='cin'&&GDV.t<1.6?.22:.05+GDV.y,GDV.z);g.rotation.order='YXZ';g.rotation.set(-GDV.pt,GDV.h,0);
   c.body.rotation.z+=((-GDV.sa*vr*.09*(GDV.dr?1.8:1))-c.body.rotation.z)*Math.min(1,dt*8);
   c.body.rotation.x+=(((GDV.bk?.025:0)-(GDV.nit?.02:0))-c.body.rotation.x)*Math.min(1,dt*6);
   const sp=GDV.v/c.wr*dt;c.wheels.forEach(w=>{w.sp.rotation.x+=sp;if(w.front)w.st.rotation.y=GDV.sa*.5});
   carSetBrake(c,GDV.bk);c.flames.forEach(f=>{f.visible=!!GDV.nit;if(GDV.nit){const s=.85+.3*Math.random();f.scale.set(s,s,s*(.9+.3*Math.random()))}})}
 function garSeat(){
   const c=GDV.car,mt=c.mt,s=mt.seat,ds=mt.ds,v=new THREE.Vector3(s[0],s[1]-.57*ds*AVK,s[2]);c.g.updateMatrixWorld(true);c.g.localToWorld(v);
-  player.position.copy(v);player.rotation.order='YXZ';player.rotation.set(0,GDV.h,0);player.scale.setScalar(ds*AVK);player.visible=true;
+  player.position.copy(v);player.rotation.order='YXZ';player.rotation.set(-GDV.pt,GDV.h,0);player.scale.setScalar(ds*AVK);player.visible=true;
   heading=GDV.h;mode='drive';modeT=0;py=0;vy=0;speed=0;gY=0;try{nameSpr&&(nameSpr.visible=true)}catch(e){}
-  GDV.pp.set(GDV.x,0,GDV.z)}
+  GDV.pp.set(GDV.x,GDV.y,GDV.z)}
 function garTick(dt,now){
-  garDoorTick(dt);
+  garDoorTick(dt);try{ringTick(dt,now)}catch(e){}
   /* previsualizacion giratoria */
   if(GDV.prev&&GDV.st==='pick'){GDV.prev.g.rotation.y+=dt*.5;const p=garPad();yaw+=(GAR.A+.3+Math.sin(now/2600)*.14-yaw)*Math.min(1,dt*2);pitch=.16;camT=camD=11.5;player.position.x=p.x;player.position.z=p.z}
   if(mode==='garage'&&GDV.st!=='pick'){}
@@ -6293,7 +6298,7 @@ function gdRemote(a,t,dt,pid){
   if(!window.CARDATA){carsLoad(()=>{});return}
   if(!a.gcar||a.gcar.id!==GCARS[t.cr]){if(a.gcar)scene.remove(a.gcar.g);a.gcar=carBuild(GCARS[t.cr]);scene.add(a.gcar.g);GRDRV[pid]=a;a.dx=t.x;a.dz=t.z;a.dh=t.h;if(!a._gs)a._gs=a.g.scale.x;if(a.ns&&!a._ns)a._ns=a.ns.scale.clone()}
   const k=1-Math.exp(-dt*12);a.dx+=(t.x-a.dx)*k;a.dz+=(t.z-a.dz)*k;a.dh+=Math.atan2(Math.sin(t.h-a.dh),Math.cos(t.h-a.dh))*k;
-  const c=a.gcar,g=c.g,mt=c.mt,s=mt.seat,ds=mt.ds;g.position.set(a.dx,.05,a.dz);g.rotation.set(0,a.dh,0);
+  const c=a.gcar,g=c.g,mt=c.mt,s=mt.seat,ds=mt.ds;a.dy=(a.dy||0)+((t.y||0)-(a.dy||0))*k;g.position.set(a.dx,.05+a.dy,a.dz);g.rotation.order='YXZ';g.rotation.set(0,a.dh,0);
   const vr=Math.abs(t.sp)/88;c.body.rotation.z+=((-(t.sa||0)*vr*.09)-c.body.rotation.z)*Math.min(1,dt*8);
   const spn=t.sp/c.wr*dt;c.wheels.forEach(w=>{w.sp.rotation.x+=spn});
   g.updateMatrixWorld(true);const v=new THREE.Vector3(s[0],s[1]-.57*ds*AVK,s[2]);g.localToWorld(v);
@@ -6304,6 +6309,94 @@ function garBoard(){   /* subirte a tu auto estacionado */
   GDV.on=1;GDV.parked=0;GDV.st='drive';GDV.hold=0;GDV.v=0;document.body.classList.add('gDrv');
   if(MOB){try{$('rcBtns').style.display='block';$('rbIt').style.display='none'}catch(e){}}
   garUiShow();gcarSend(1)}
+/* ===== CARRETERA ANILLO alrededor del mapa (con puentes/rampas, carriles y farolas) ===== */
+const RING={cx:-50,cz:20,hx:222,hz:122,R:84,W:17,P:[],L:0,ready:0,ramps:[]};
+(function(){
+  const {cx,cz,hx,hz,R}=RING,Lx=2*(hx-R),Lz=2*(hz-R),AR=Math.PI/2*R;RING.Lx=Lx;RING.Lz=Lz;RING.AR=AR;
+  const segs=[[Lx,s=>[cx-(hx-R)+s,cz-hz,1,0]],[AR,s=>{const a=s/R;return[cx+hx-R+R*Math.sin(a),cz-hz+R-R*Math.cos(a),Math.cos(a),Math.sin(a)]}],
+    [Lz,s=>[cx+hx,cz-hz+R+s,0,1]],[AR,s=>{const a=s/R;return[cx+hx-R+R*Math.cos(a),cz+hz-R+R*Math.sin(a),-Math.sin(a),Math.cos(a)]}],
+    [Lx,s=>[cx+hx-R-s,cz+hz,-1,0]],[AR,s=>{const a=s/R;return[cx-hx+R-R*Math.sin(a),cz+hz-R+R*Math.cos(a),-Math.cos(a),-Math.sin(a)]}],
+    [Lz,s=>[cx-hx,cz+hz-R-s,0,-1]],[AR,s=>{const a=s/R;return[cx-hx+R-R*Math.cos(a),cz-hz+R-R*Math.sin(a),Math.sin(a),-Math.cos(a)]}]];
+  RING.segs=segs;RING.L=segs.reduce((a,b)=>a+b[0],0);
+  RING.at=function(s){s=((s%RING.L)+RING.L)%RING.L;for(const sg of segs){if(s<=sg[0])return sg[1](s);s-=sg[0]}return segs[0][1](0)};
+  /* rampas / puentes: [s del centro, mitad plana, largo de rampa, altura] */
+  const sTop=x=>x-(cx-(hx-R)),sBot=x=>Lx+AR+Lz+AR+((cx+hx-R)-x);
+  RING.ramps=[[sTop(-70),22,46,7.5],[sBot(40),22,46,7.5]];
+  const sm=t=>t*t*(3-2*t);
+  RING.h=function(s){let h=0;for(const r of RING.ramps){let d=Math.abs(((s-r[0]+RING.L/2)%RING.L+RING.L)%RING.L-RING.L/2);const u=d<=r[1]?1:d>=r[1]+r[2]?0:1-(d-r[1])/r[2];if(u>0)h=Math.max(h,r[3]*sm(u))}return h};
+  const N=Math.ceil(RING.L/3);RING.N=N;
+  for(let i=0;i<N;i++){const s=RING.L*i/N,p=RING.at(s);RING.P.push({s,x:p[0],z:p[1],tx:p[2],tz:p[3],h:RING.h(s)})}
+})();
+const RSDF=(x,z)=>{const qx=Math.abs(x-RING.cx)-(RING.hx-RING.R),qz=Math.abs(z-RING.cz)-(RING.hz-RING.R);return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-RING.R};
+/* altura de la carretera en (x,z) si estas sobre ella y llegas a esa altura (ref), si no 0 */
+function ringH(x,z,ref){
+  if(Math.abs(RSDF(x,z))>RING.W/2+.4)return 0;
+  let bi=0,bd=1e9;const P=RING.P;
+  for(let i=0;i<P.length;i++){const dx=P[i].x-x,dz=P[i].z-z,d=dx*dx+dz*dz;if(d<bd){bd=d;bi=i}}
+  const h=P[bi].h;return(ref===undefined||h<=ref)?h:0}
+function ringBuild(){
+  if(RING.ready)return;RING.ready=1;window.__ringOK=1;const P=RING.P,N=P.length,W=RING.W;
+  /* textura de asfalto con carriles */
+  const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
+  x.fillStyle='#3d4047';x.fillRect(0,0,256,128);for(let i=0;i<1400;i++){const v=40+Math.random()*34|0;x.fillStyle='rgb('+v+','+v+','+(v+4)+')';x.fillRect(Math.random()*256,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}
+  x.fillStyle='#f4f4f4';x.fillRect(0,6,256,5);x.fillRect(0,117,256,5);
+  x.fillStyle='#ffc21a';for(let k=0;k<2;k++)x.fillRect(0,61+k*9-4,256,0);x.fillRect(0,60,128,8);
+  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;
+  const pos=[],uv=[],idx=[],mk=(a,b,y0,y1,u0,u1)=>{};
+  const strip=(off0,off1,dy0,dy1,du,P2)=>{};
+  /* calzada */
+  const rp=[],ru=[],ri=[];
+  for(let i=0;i<=N;i++){const p=P[i%N],nx=-p.tz,nz=p.tx,y=p.h+(p.h>.05?0:.05);
+    rp.push(p.x+nx*W/2,y,p.z+nz*W/2,p.x-nx*W/2,y,p.z-nz*W/2);ru.push(p.s/24,0,p.s/24,1);
+    if(i<N){const a=i*2,b=a+2;ri.push(a,b,a+1,a+1,b,b+1)}}
+  const gm=new THREE.BufferGeometry();gm.setAttribute('position',new THREE.Float32BufferAttribute(rp,3));gm.setAttribute('uv',new THREE.Float32BufferAttribute(ru,2));gm.setIndex(ri);
+  const road=new THREE.Mesh(gm,new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));scene.add(road);
+  /* bordes laterales, parapetos y vigas bajo los puentes */
+  const sp=[],si=[],sc=[];let sn=0;
+  const wall=(side,y0o,y1o,col,thick)=>{for(let i=0;i<N;i++){const p=P[i],q=P[(i+1)%N];if(p.h<.9&&q.h<.9)continue;
+      const f=(pp,o)=>[pp.x+(-pp.tz)*side*(W/2+(thick||0)),pp.h+o,pp.z+(pp.tx)*side*(W/2+(thick||0))];
+      const a=f(p,y0o),b=f(q,y0o),c2=f(q,y1o),d=f(p,y1o);sp.push(...a,...b,...c2,...d);for(let k=0;k<4;k++)sc.push(col[0],col[1],col[2]);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4}};
+  [-1,1].forEach(sd=>{wall(sd,-1.4,.02,[.62,.64,.68]);wall(sd,.02,1.25,[.88,.9,.94]);wall(sd,1.1,1.25,[1,.78,.2])});
+  /* cara inferior del puente */
+  const bp=[],bi2=[];let bn=0;for(let i=0;i<N;i++){const p=P[i],q=P[(i+1)%N];if(p.h<.9&&q.h<.9)continue;const f=(pp,sd,o)=>[pp.x+(-pp.tz)*sd*W/2,pp.h+o,pp.z+pp.tx*sd*W/2];bp.push(...f(p,1,-1.4),...f(q,1,-1.4),...f(q,-1,-1.4),...f(p,-1,-1.4));bi2.push(bn,bn+1,bn+2,bn,bn+2,bn+3);bn+=4}
+  if(sn){const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(sp,3));g.setAttribute('color',new THREE.Float32BufferAttribute(sc,3));g.setIndex(si);scene.add(new THREE.Mesh(g,new THREE.MeshBasicMaterial({vertexColors:true,side:THREE.DoubleSide})));
+    const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(bp,3));g2.setIndex(bi2);scene.add(new THREE.Mesh(g2,new THREE.MeshBasicMaterial({color:0x5b5f66,side:THREE.DoubleSide})))}
+  /* pilares */
+  const pil=[];for(let i=0;i<N;i+=5){const p=P[i];if(p.h>1.6)pil.push(p)}
+  if(pil.length){const im=new THREE.InstancedMesh(new THREE.BoxGeometry(2.4,1,2.4),new THREE.MeshBasicMaterial({color:0x8b9097}),pil.length),m=new THREE.Matrix4(),q=new THREE.Quaternion();
+    pil.forEach((p,i)=>{q.setFromEuler(new THREE.Euler(0,Math.atan2(p.tx,p.tz),0));m.compose(new THREE.Vector3(p.x,(p.h-1.4)/2,p.z),q,new THREE.Vector3(1,p.h-1.4,1));im.setMatrixAt(i,m)});im.frustumCulled=false;scene.add(im);
+    const cap=new THREE.InstancedMesh(new THREE.BoxGeometry(W*.78,.7,2.8),new THREE.MeshBasicMaterial({color:0x7b8087}),pil.length);
+    pil.forEach((p,i)=>{q.setFromEuler(new THREE.Euler(0,Math.atan2(p.tx,p.tz)+Math.PI/2,0));m.compose(new THREE.Vector3(p.x,p.h-1.75,p.z),q,new THREE.Vector3(1,1,1));cap.setMatrixAt(i,m)});cap.frustumCulled=false;scene.add(cap)}
+  /* colisiones de los parapetos (solo a la altura del puente) */
+  for(let i=0;i<N;i+=1){const p=P[i];if(p.h<1.5)continue;[-1,1].forEach(sd=>{const px=p.x+(-p.tz)*sd*(W/2+.3),pz=p.z+p.tx*sd*(W/2+.3);SOL.push([px-.8,pz-.8,px+.8,pz+.8,p.h-.9,p.h+6])})}
+  ringLamps();
+}
+function ringLamps(){
+  p3Load(()=>{try{
+    const T=mdlGet('lamp'),L=[],step=44;
+    for(let s=0;s<RING.L;s+=step){const p=RING.at(s);const h=RING.h(s);const o=RING.W/2+1.3;[1].forEach(sd=>{ /* lado exterior */
+      const n=[-p[3],p[2]];const out=RSDF(p[0]+n[0]*3,p[1]+n[1]*3)>RSDF(p[0],p[1])?1:-1;const px=p[0]+n[0]*out*o,pz=p[1]+n[1]*out*o;
+      L.push({x:px,z:pz,y:h,th:Math.atan2(-n[1]*out,n[0]*out)})})}
+    /* el brazo del modelo apunta a -x: se gira para apuntar hacia la carretera */
+    L.forEach(l=>{const inx=-(l.x-RING.cx),inz=-(l.z-RING.cz);const c=ringNearC(l.x,l.z);l.th=Math.atan2(c[1]-l.z,-(c[0]-l.x))});
+    const mats=T.mats.map(m=>new THREE.MeshBasicMaterial({color:m.color,map:m.map,side:THREE.DoubleSide,toneMapped:false}));
+    const m4=new THREE.Matrix4(),q=new THREE.Quaternion();
+    T.geos.forEach((g,k)=>{const im=new THREE.InstancedMesh(g,mats[T.d.meshes[k].m],L.length);L.forEach((l,i)=>{q.setFromEuler(new THREE.Euler(0,l.th,0));m4.compose(new THREE.Vector3(l.x,l.y,l.z),q,new THREE.Vector3(1,1,1));im.setMatrixAt(i,m4)});im.frustumCulled=false;scene.add(im)});
+    /* resplandor blanco en el suelo bajo cada farola */
+    const cc=document.createElement('canvas');cc.width=cc.height=64;const x=cc.getContext('2d'),rg=x.createRadialGradient(32,32,0,32,32,32);rg.addColorStop(0,'rgba(255,255,245,.85)');rg.addColorStop(.45,'rgba(255,255,230,.3)');rg.addColorStop(1,'rgba(255,255,220,0)');x.fillStyle=rg;x.fillRect(0,0,64,64);
+    const gl=new THREE.InstancedMesh(new THREE.PlaneGeometry(1,1),new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(cc),transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,opacity:.5,toneMapped:false,polygonOffset:true,polygonOffsetFactor:-3,polygonOffsetUnits:-3}),L.length);
+    const qq=new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI/2,0,0));
+    L.forEach((l,i)=>{const c=ringNearC(l.x,l.z),dx=c[0]-l.x,dz=c[1]-l.z,d=Math.hypot(dx,dz)||1;m4.compose(new THREE.Vector3(l.x+dx/d*3.6,l.y+.12,l.z+dz/d*3.6),qq,new THREE.Vector3(18,18,1));gl.setMatrixAt(i,m4)});gl.frustumCulled=false;scene.add(gl);RING.glow=gl;
+    /* luces reales blancas en las 3 farolas mas cercanas */
+    RING.lamps=L;RING.lights=[];for(let i=0;i<3;i++){const li=new THREE.PointLight(0xfff6e4,.9,46,1.5);li.intensity=0;scene.add(li);RING.lights.push(li)}
+  }catch(e){console.warn('farolas',e)}})}
+function ringNearC(x,z){let bi=0,bd=1e9;const P=RING.P;for(let i=0;i<P.length;i+=2){const dx=P[i].x-x,dz=P[i].z-z,d=dx*dx+dz*dz;if(d<bd){bd=d;bi=i}}return[P[bi].x,P[bi].z]}
+function ringTick(dt,now){
+  if(!RING.lamps||!RING.lights)return;const px=GDV.on?GDV.x:player.position.x,pz=GDV.on?GDV.z:player.position.z;
+  if(RSDF(px,pz)>-(RING.W/2+90)&&RSDF(px,pz)<RING.W/2+90||true){}
+  const best=[];for(let i=0;i<RING.lamps.length;i++){const l=RING.lamps[i],d=(l.x-px)**2+(l.z-pz)**2;if(d<5000)best.push([d,l])}
+  best.sort((a,b)=>a[0]-b[0]);RING.lights.forEach((li,k)=>{const b=best[k];if(!b){li.intensity=0;return}const c=ringNearC(b[1].x,b[1].z);li.position.set(b[1].x+(c[0]-b[1].x)*.3,b[1].y+8,b[1].z+(c[1]-b[1].z)*.3);li.intensity=.9})}
+setTimeout(()=>{try{ringBuild()}catch(e){console.warn('anillo',e)}},900);
 
 /* ===== PAPU ARCADE: edificio de 2 pisos detras de Freddy (donde nacen los Papus) =====
    Planta de medio disco: la fachada recta (con el arco de entrada y el letrero grande) da hacia el mapa; el muro curvo rodea el salon.
@@ -9354,7 +9447,7 @@ function setPlatform(m){
   $('platPC').onclick=()=>setPlatform(false);$('platMob').onclick=()=>setPlatform(true)})();
 function joyShow(v){$('joyB').style.display=v?'block':'none'}
 function joyEnd(){joy.on=false;joy.id=null;joy.x=joy.y=joy.m=0;joyShow(false)}
-function mobUiOpen(){return shopOpen||setOpen||$('adm').style.display==='flex'||$('panel').style.display!=='none'||$('conf').style.display==='flex'||$('nm').style.display==='flex'||$('am').style.display==='flex'}
+function mobUiOpen(){return (typeof GDV!=='undefined'&&GDV.st==='pick')||shopOpen||setOpen||$('adm').style.display==='flex'||$('panel').style.display!=='none'||$('conf').style.display==='flex'||$('nm').style.display==='flex'||$('am').style.display==='flex'}
 addEventListener('touchstart',e=>{
   if(!MOB||!running||mobUiOpen())return;let used=false;
   for(const q of e.changedTouches){
