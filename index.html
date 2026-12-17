@@ -1731,6 +1731,10 @@ function camClip(tx,ty,tz,dx,dy,dz){
     const ax=[[tx,dx,r[0]-M,r[2]+M],[ty,dy,r[4]-M,r[5]+M],[tz,dz,r[1]-M,r[3]+M]];
     for(let i=0;i<3;i++){const [o,d,lo,hi]=ax[i];if(Math.abs(d)<1e-9){if(o<lo||o>hi){ok=false;break}}else{let a=(lo-o)/d,c=(hi-o)/d;if(a>c){const q=a;a=c;c=q}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1){ok=false;break}}}
     if(ok&&t0>0&&t0<tm)tm=t0}
+  if(window.GAR&&GAR.ready&&Math.hypot(tx-GAR.X,tz-GAR.Z)<60){for(const r of GAR.mine){if(r[4]===undefined||SOL.indexOf(r)<0)continue;
+    let t0=0,t1=1,ok=true;const ax=[[tx,dx,r[0]-M,r[2]+M],[ty,dy,r[4]-M,r[5]+M],[tz,dz,r[1]-M,r[3]+M]];
+    for(let i=0;i<3;i++){const [o,d,lo,hi]=ax[i];if(Math.abs(d)<1e-9){if(o<lo||o>hi){ok=false;break}}else{let a=(lo-o)/d,c=(hi-o)/d;if(a>c){const q=a;a=c;c=q}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1){ok=false;break}}}
+    if(ok&&t0>0&&t0<tm)tm=t0}}
   return tm}
 function stairBlk(b,x,z,y){const F=TW[0],lx=(x-b.cx)*b.dir,zl=(z-b.gz)*b.dir;
   if(lx>=F.x0-.4&&lx<=F.x1+.4&&zl>=F.ze-.4&&zl<=F.zs){const t=(zl-F.zs)/(F.ze-F.zs),i=Math.min(F.n-1,Math.max(0,Math.floor(t*F.n))),sy=F.ys+(i+1)*(F.ye-F.ys)/F.n;return y<sy-1.6}
@@ -6068,7 +6072,7 @@ function garBuild(){
   const T=mdlGet('garage'),d=T.d,g=new THREE.Group(),inner=new THREE.Group();
   g.position.set(GAR.X,GAR.FH-GAR.S*.1665,GAR.Z);g.rotation.y=GAR.A;g.scale.setScalar(GAR.S);inner.position.set(-GAR.PX,0,-GAR.PZ);g.add(inner);
   const mats=T.mats.map(m=>{const b=new THREE.MeshBasicMaterial({color:m.color,map:m.map,side:THREE.DoubleSide,transparent:m.transparent,opacity:m.opacity,depthWrite:m.depthWrite});if(m.color)b.color.multiplyScalar(.93);return b});
-  T.geos.forEach((geo,k)=>{const me=new THREE.Mesh(geo,mats[d.meshes[k].m]);
+  T.geos.forEach((geo,k)=>{const mt0=mats[d.meshes[k].m].clone();mt0.polygonOffset=true;mt0.polygonOffsetFactor=(k===8||k===11)?1:-2;mt0.polygonOffsetUnits=(k===8||k===11)?1:-2;const me=new THREE.Mesh(geo,mt0);
     if(k===10){const dr=d.meta.doors[1],pv=new THREE.Group();pv.position.set(0,dr.y1,0);me.position.y=-dr.y1;pv.add(me);inner.add(pv);GAR.door=pv;GAR.dh=dr.y1}
     else inner.add(me)});
   /* suelo de piedra dentro del taller */
@@ -6111,17 +6115,17 @@ function garWalls(){
       const n=Math.max(2,Math.ceil(Math.max(Math.hypot(ux,uz),Math.hypot(vx,vz),Math.hypot(C[0]-B[0],C[2]-B[2]))/.12));
       for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const a=i/n,b=j/n,x=A[0]+ux*a+vx*b,z=A[2]+uz*a+vz*b,kx=Math.floor(x/cl),kz=Math.floor(z/cl);cells.set(kz*4096+kx,[kx,kz])}}});
   const rows={};cells.forEach(c=>{(rows[c[1]]=rows[c[1]]||[]).push(c[0])});
-  const put=(x0,z0,x1,z1)=>{const A=garW(x0,z0),B=garW(x1,z1),r=[Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[0],B[0]),Math.max(A[1],B[1])];SOL.push(r);GAR.mine.push(r);return r};
+  const put=(x0,z0,x1,z1)=>{const A=garW(x0,z0),B=garW(x1,z1),r=[Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[0],B[0]),Math.max(A[1],B[1])];r[4]=0;r[5]=13;SOL.push(r);GAR.mine.push(r);return r};
   for(const kz in rows){const xs=rows[kz].sort((a,b)=>a-b);let s0=xs[0],pr=xs[0];
     for(let i=1;i<=xs.length;i++){if(i===xs.length||xs[i]!==pr+1){put(s0*cl,kz*cl,(pr+1)*cl,(+kz+1)*cl);s0=xs[i];}pr=xs[i]}}
   put(-2.55,3.2,-1.15,3.5);   /* reja del patio (porton cerrado) */
   GAR.doorSol=[put(4.3,.7,9.3,1.2)];
-  {const r=[133.7,-81.8,140.7,-80.3];SOL.push(r);GAR.mine.push(r)}   /* puerta trasera cerrada */
+  {const r=[133.7,-81.8,140.7,-80.3,0,13];SOL.push(r);GAR.mine.push(r)}   /* puerta trasera cerrada */
 }
 
 /* ===== estacionamiento: explanada con 6 cajones a los lados, carril central libre frente al garage, calle de 2 vias hacia la rampa ===== */
 function garLot(){
-  const X0=110,X1=152.4,Z0=-49.5,Z1=-19,cw=424,ch=305,cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');
+  const X0=110,X1=152.4,Z0=-58.7,Z1=-19,cw=424,ch=397,cv=document.createElement('canvas');cv.width=cw;cv.height=ch;const x=cv.getContext('2d');
   x.fillStyle='#41444c';x.fillRect(0,0,cw,ch);for(let k=0;k<2600;k++){const v=52+Math.random()*26|0;x.fillStyle='rgb('+v+','+v+','+(v+5)+')';x.fillRect(Math.random()*cw,Math.random()*ch,2,2)}
   const px=wx=>(wx-X0)*10,pz=wz=>(wz-Z0)*10;
   x.strokeStyle='#f3f3f3';x.lineWidth=3;
@@ -6136,7 +6140,6 @@ function garLot(){
   const tx=new THREE.CanvasTexture(cv);tx.anisotropy=4;
   const lot=new THREE.Mesh(new THREE.PlaneGeometry(X1-X0,Z1-Z0),new THREE.MeshBasicMaterial({map:tx,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   lot.rotation.x=-Math.PI/2;lot.position.set((X0+X1)/2,.04,(Z0+Z1)/2);scene.add(lot);GAR.lot=lot;
-  {const ap=new THREE.Mesh(new THREE.PlaneGeometry(16,9.2),new THREE.MeshBasicMaterial({color:0x44474f,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));ap.rotation.x=-Math.PI/2;ap.position.set(138,.045,-54.0);scene.add(ap)}
   /* banqueta gris detras de los cajones y bordillo */
   const sw=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+2,.18,4),new THREE.MeshBasicMaterial({color:0xb9bcc2}));sw.position.set((X0+X1)/2,.09,Z1+2);scene.add(sw);
   /* jardineras con los arboles 3D del mapa (pinos) alrededor del estacionamiento */
@@ -6164,8 +6167,9 @@ const GRM={};   /* autos estacionados / manejados de otros jugadores */
 /* tamano de cada auto: la skin conserva su tamano normal (escala 1) y el auto se ajusta a ella. GKM afina cada modelo respecto al Octane */
 const GKM={mclaren:1.25,inc:1.22,oct:1.0,kart:1.45};
 function garKof(id){const m=(window.CARDATA&&CARDATA[id]&&CARDATA[id].meta)||{ds:1};return(GKM[id]||1)/((m.ds||1)*AVK)}
+function garWheelFix(c){try{c.wheels.forEach(w=>{[w.sp,w.st,w.piv].forEach(o=>{o&&o.traverse&&o.traverse(m=>{if(m.isMesh&&m.material&&!m.material.__ds){const q=m.material.clone();q.side=THREE.DoubleSide;q.__ds=1;m.material=q}})})})}catch(e){}}
 function garCar(id){const c=carBuild(id),k=garKof(id);c.k=k;c.g.scale.setScalar(k);
-  if(id==='oct')garOctExhaust(c);return c}
+  garWheelFix(c);if(id==='oct')garOctExhaust(c);return c}
 /* Octane: dos escapes traseros, cada uno con dos franjas de fuego (como en Rocket League) */
 function garOctExhaust(c){
   const cv=document.createElement('canvas');cv.width=8;cv.height=64;const x=cv.getContext('2d'),g=x.createLinearGradient(0,0,0,64);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(120,200,255,.9)');g.addColorStop(1,'rgba(40,120,255,0)');x.fillStyle=g;x.fillRect(0,0,8,64);
@@ -6371,7 +6375,7 @@ function garPhys(dt){
   GDV.x=mx;GDV.z=mz;
   {const sh2=Math.sin(GDV.h),ch2=Math.cos(GDV.h),ref=GDV.y+3.2,hf=ringH(mx+sh2*2.4*k,mz+ch2*2.4*k,ref),hb=ringH(mx-sh2*2.4*k,mz-ch2*2.4*k,ref),hc=Math.max(ringH(mx,mz,ref),garH(mx,mz));
     if(hc>GDV.y)GDV.y=hc;else GDV.y=Math.max(hc,GDV.y-Math.max(10,(GDV.y-hc)*10)*dt);   /* sube pegado a la rampa, baja suave */
-    const tp=Math.abs(hf-hb)>.02?Math.atan2(hf-hb,4.8*k):0;GDV.pt+=(tp-GDV.pt)*Math.min(1,dt*10);if(GDV.y<.02)GDV.y=0}
+    const f2=(hf<hc-1.2||hf>hc+3)?hc:hf,b2=(hb<hc-1.2||hb>hc+3)?hc:hb;const tp=Math.abs(f2-b2)>.02?Math.max(-.4,Math.min(.4,Math.atan2(f2-b2,4.8*k))):0;GDV.pt+=(tp-GDV.pt)*Math.min(1,dt*10);if(GDV.y<.02)GDV.y=0}
   GDV.nit=(I.ni&&th>0&&vr>8)||GDV.mt>0||GDV.bo?1:0;GDV.bk=th<0&&GDV.v>1;GDV.dr=drifting;
   return I}
 function garPlace(dt){
@@ -6434,6 +6438,7 @@ function garTick(dt,now){
     if(GDV.t>3.5){GDV.st='drive';GDV.v=0;document.body.classList.remove('gCin');$g('gBt').style.height=0;$g('gBb').style.height=0;$g('gTitle').style.opacity=0;garUiShow();if(MOB){try{$('rcBtns').style.display='block';$('rbIt').style.display='none'}catch(e){}}}
   }else{
     /* camara de persecucion suave detras del auto */
+    {const dp=(GDV.pt||0)-(GDV.ptc||0);GDV.ptc=GDV.pt||0;if(!(typeof camDrag!=='undefined'&&camDrag))pitch=Math.max(.05,Math.min(1.45,pitch+dp*.9))}
     const vr=Math.min(1,Math.abs(GDV.v)/60);if(Math.abs(GDV.v)>3&&!(typeof camDrag!=='undefined'&&camDrag)){const ay=GDV.h+Math.PI;let d=Math.atan2(Math.sin(ay-yaw),Math.cos(ay-yaw));yaw+=d*Math.min(1,dt*(.9+1.6*vr))*(GDV.v>0?1:0)}
     camT+=((14+5*vr+(GDV.nit?2:0))-camT)*Math.min(1,dt*3);camD=camT;
     /* mantener E para bajarte */
@@ -6542,7 +6547,7 @@ function ringBuild(){
   /* rampas de incorporacion */
   const _rm={};const rampMat=ex=>{ex=ex?1:0;if(_rm[ex])return _rm[ex];const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
     x.fillStyle='#3d4047';x.fillRect(0,0,256,128);for(let i=0;i<1400;i++){const v=40+Math.random()*34|0;x.fillStyle='rgb('+v+','+v+','+(v+4)+')';x.fillRect(Math.random()*256,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}
-    x.fillStyle='#f4f4f4';x.fillRect(0,118,256,6);for(let q=0;q<256;q+=64)x.fillRect(q,5,32,5);
+    x.fillStyle='#f4f4f4';x.fillRect(0,5,256,5);x.fillRect(0,118,256,5);for(let q=0;q<256;q+=64)x.fillRect(q,61,32,6);
     const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return _rm[ex]=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})};
   const RL=RING.RL,hw=RING.RW/2,RPIL=[];
   RING.ramps.forEach(r=>{
@@ -6552,13 +6557,15 @@ function ringBuild(){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(qp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(qu,2));g.setIndex(qi);scene.add(new THREE.Mesh(g,rampMat(r.ex)));
     /* terraplen: paredes laterales hasta el suelo + guarnicion y parapeto */
     const nR0=Math.ceil(RING.LR/3);
-    [-1,1].forEach(sd=>{const ULIM=sd>0?RL-6:RING.LR,nR=Math.ceil(ULIM/3);for(let k=0;k<nR;k++){const u0=ULIM*k/nR,u1=ULIM*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5&&u1<=RING.LR;
+    [-1,1].forEach(sd=>{const ULIM=sd>0?RING.LR+.4*RING.TP:RING.LR,nR=Math.ceil(ULIM/3);for(let k=0;k<nR;k++){const u0=ULIM*k/nR,u1=ULIM*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5&&u1<=RING.LR;
       const quad=(A,B,C,D,col)=>{sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(col[0],col[1],col[2]);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4};
       if(lowQ)quad(a0,b0,b,a,[.62,.64,.68]);else quad(a,b,at(u1,sd,b[1]-.45),at(u0,sd,a[1]-.45),[.62,.64,.68]);quad(a,b,b1,a1,[.88,.9,.94]);
       /* colision del lado (caja alineada: la rampa va recta) */
       }
       const u0=4,u1=ULIM,p0=at(u0,sd),p1=at(u1,sd);
-      for(let u=u0;u<u1;u+=6){const A=at(u,sd),B=at(Math.min(u1,u+6),sd);SOL.push([Math.min(A[0],B[0])-.6,Math.min(A[2],B[2])-.6,Math.max(A[0],B[0])+.6,Math.max(A[2],B[2])+.6,u<RING.LR*.5?0:Math.max(0,A[1]-2.5),B[1]+7])}});
+      for(let u=u0;u<u1;u+=6){const pa=rampProf(r,u),pb=rampProf(r,Math.min(u1,u+6)),lat=(pp,w)=>{const a2=0;return pp.off+sd*(pp.hw+.4)},ua=u-RL,ub=Math.min(u1,u+6)-RL;
+        const A=[r.M[0]+r.d[0]*ua+r.n[0]*lat(pa),0,r.M[1]+r.d[1]*ua+r.n[1]*lat(pa)],B=[r.M[0]+r.d[0]*ub+r.n[0]*lat(pb),pb.h,r.M[1]+r.d[1]*ub+r.n[1]*lat(pb)];
+        SOL.push([Math.min(A[0],B[0])-.4,Math.min(A[2],B[2])-.4,Math.max(A[0],B[0])+.4,Math.max(A[2],B[2])+.4,u<RING.LR*.5?0:Math.max(0,pa.h-2.5),B[1]+7])}});
     /* panza de piedra bajo la rampa (para que no se vea el asfalto desde abajo) */
     for(let u=RING.LR*.5;u<RL-.5;u+=3){const u2=Math.min(RL-.5,u+3);const A=at(u,-1,rampProf(r,u).h-.45),B=at(u2,-1,rampProf(r,u2).h-.45),C=at(u2,1,rampProf(r,u2).h-.45),D=at(u,1,rampProf(r,u).h-.45);sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(.6,.62,.66);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4}
     /* pilares bajo la rampa (desde la mitad de la subida hasta el empalme) */
