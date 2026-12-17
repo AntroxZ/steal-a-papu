@@ -16,10 +16,10 @@ const EV_MS = 120000;
 const RB_MS = 300000;
 /* estado de eventos para los jugadores: Golden Time, Papus invocados por el admin y la hora del servidor */
 async function evInfo(keepNx) {
-  const [gt, sm, cl, rm, am0, pg0, pgnx, rb0] = (await db('MGET', 'ev:gt', 'ev:sm', 'srv:closed', 'rm', 'ev:msg', 'ev:pg', 'pg:nx', 'ev:rb')) || [];   /* una sola consulta trae todo (la Purga también) */
+  const [gt, sm, cl, rm, am0, pg0, pgnx, rb0, bs0] = (await db('MGET', 'ev:gt', 'ev:sm', 'srv:closed', 'rm', 'ev:msg', 'ev:pg', 'pg:nx', 'ev:rb', 'ev:bs')) || [];   /* una sola consulta trae todo (la Purga también) */
   const now = Date.now(), left = gt ? +gt - now : 0;
   let list = []; try { list = sm ? JSON.parse(sm) : []; } catch (e) { list = []; }
-  const out = { ev: left > 0 ? left : 0, rb: rb0 && +rb0 > now ? +rb0 - now : 0, sm: list.filter(m => now - m.ts < 30000).map(m => ({ id: m.id, lvl: m.lvl, age: now - m.ts })), now, closed: !!cl, rc: rm || null, am: amView(am0, now), pg: pgView(pg0, now) };
+  const out = { ev: left > 0 ? left : 0, rb: rb0 && +rb0 > now ? +rb0 - now : 0, sm: list.filter(m => now - m.ts < 30000).map(m => ({ id: m.id, lvl: m.lvl, age: now - m.ts })), now, closed: !!cl, rc: rm || null, am: amView(am0, now), pg: pgView(pg0, now), bs: bs0 && +bs0 > 0 ? +bs0 : 1 };
   if (keepNx) out._nx = +pgnx || 0;
   return out;   /* rc = código de la sala activa (lo decide el servidor) */
 }
@@ -660,6 +660,11 @@ const actions = {
   },
   async aev(b) {
     adminFromTok(b.tok);
+    if (b.k === 'bs') {   /* velocidad de la cinta (1 = normal) */
+      const v = Math.max(0.2, Math.min(10, Math.round((+b.v || 1) * 100) / 100));
+      if (v === 1) await db('DEL', 'ev:bs'); else await db('SET', 'ev:bs', String(v));
+      return { bs: v };
+    }
     if (b.k === 'rb') {   /* Super Papu Rainbow Time */
       if (b.on) await db('SET', 'ev:rb', String(Date.now() + RB_MS), 'EX', 330); else await db('DEL', 'ev:rb');
       return { rb: await rbLeft() };
