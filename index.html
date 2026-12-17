@@ -3552,7 +3552,7 @@ const PO={
  sit:toArr({LeftUpLeg:qX(-1.5).multiply(qZ(.12)),RightUpLeg:qX(-1.5).multiply(qZ(-.12)),LeftLeg:qX(.05),RightLeg:qX(.05),LeftFoot:qX(-.2),RightFoot:qX(-.2),LeftArm:qX(.6).multiply(qZ(-.35)),RightArm:qX(.6).multiply(qZ(.35)),LeftForeArm:qX(-.1),RightForeArm:qX(-.1),Spine:qX(-.28),Spine1:qX(-.1),Head:qX(.3)}),
  carry:toArr({LeftArm:qX(-1.5).multiply(qZ(-.38)),RightArm:qX(-1.5).multiply(qZ(.38)),LeftForeArm:qX(-.35),RightForeArm:qX(-.35)})
 };
-PO.drive=toArr({LeftUpLeg:qX(-1.5).multiply(qZ(.1)),RightUpLeg:qX(-1.5).multiply(qZ(-.1)),LeftLeg:qX(.45),RightLeg:qX(.45),LeftFoot:qX(-.35),RightFoot:qX(-.35),LeftArm:qX(-.7).multiply(qZ(.3)),RightArm:qX(-.7).multiply(qZ(-.3)),LeftForeArm:qX(-1.0).multiply(qZ(.3)),RightForeArm:qX(-1.0).multiply(qZ(-.3)),Spine:qX(-.05),Head:qX(.04)});
+PO.drive=toArr({LeftUpLeg:qX(-1.5).multiply(qZ(.1)),RightUpLeg:qX(-1.5).multiply(qZ(-.1)),LeftLeg:qX(.45),RightLeg:qX(.45),LeftFoot:qX(-.35),RightFoot:qX(-.35),LeftArm:qX(-.7).multiply(qZ(-.5)),RightArm:qX(-.7).multiply(qZ(.5)),LeftForeArm:qX(-1.0).multiply(qZ(-.2)),RightForeArm:qX(-1.0).multiply(qZ(.2)),Spine:qX(-.05),Head:qX(.04)});
 PO.stool=toArr({LeftUpLeg:qX(-1.5).multiply(qZ(.1)),RightUpLeg:qX(-1.5).multiply(qZ(-.1)),LeftLeg:qX(1.5),RightLeg:qX(1.5),LeftFoot:qX(-.15),RightFoot:qX(-.15),LeftArm:qX(-.85).multiply(qZ(-.12)),RightArm:qX(-.85).multiply(qZ(.12)),LeftForeArm:qX(-.95),RightForeArm:qX(-.95),Spine:qX(.1),Spine1:qX(.05),Head:qX(-.05)});
 const mkQ=()=>Array.from({length:NB},()=>new THREE.Quaternion()),TQ=mkQ(),FQ=mkQ();let CQ=mkQ();
 const ARMI=['LeftArm','RightArm','LeftForeArm','RightForeArm'].map(n=>BI[n]);
@@ -6078,6 +6078,7 @@ function garBuild(){
   const ft=new THREE.CanvasTexture(c);ft.wrapS=ft.wrapT=THREE.RepeatWrapping;ft.repeat.set(3,3);
   const fl=new THREE.Mesh(new THREE.PlaneGeometry(6.4,9.1),new THREE.MeshBasicMaterial({map:ft,color:0xcfd0d6}));fl.rotation.x=-Math.PI/2;fl.position.set(7,.1685,-3.1);fl.material.polygonOffset=true;fl.material.polygonOffsetFactor=-3;fl.material.polygonOffsetUnits=-3;inner.add(fl);
   const f2=new THREE.Mesh(new THREE.PlaneGeometry(7.8,9.1),new THREE.MeshBasicMaterial({map:ft,color:0xcfd0d6}));f2.rotation.x=-Math.PI/2;f2.position.set(-.1,.1685,-3.1);f2.material.polygonOffset=true;f2.material.polygonOffsetFactor=-3;f2.material.polygonOffsetUnits=-3;inner.add(f2);
+  const f3=new THREE.Mesh(new THREE.PlaneGeometry(7.9,2.7),new THREE.MeshBasicMaterial({map:ft,color:0xcfd0d6}));f3.rotation.x=-Math.PI/2;f3.position.set(-.05,.1685,2.75);f3.material.polygonOffset=true;f3.material.polygonOffsetFactor=-3;f3.material.polygonOffsetUnits=-3;inner.add(f3);
   /* tubos de luz del techo */
   const lm=new THREE.MeshBasicMaterial({color:0xfff6dc,toneMapped:false});
   [-6.2,-3.2,-.2].forEach(z=>{const t=new THREE.Mesh(new THREE.BoxGeometry(3.6,.12,.28),lm);t.position.set(6.8,3.25,z);inner.add(t);
@@ -6135,33 +6136,21 @@ function garLot(){
   const tx=new THREE.CanvasTexture(cv);tx.anisotropy=4;
   const lot=new THREE.Mesh(new THREE.PlaneGeometry(X1-X0,Z1-Z0),new THREE.MeshBasicMaterial({map:tx,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));
   lot.rotation.x=-Math.PI/2;lot.position.set((X0+X1)/2,.04,(Z0+Z1)/2);scene.add(lot);GAR.lot=lot;
-  {const ap=new THREE.Mesh(new THREE.PlaneGeometry(16,10.4),new THREE.MeshBasicMaterial({color:0x44474f,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));ap.rotation.x=-Math.PI/2;ap.position.set(138,.045,-54.6);scene.add(ap)}
+  {const ap=new THREE.Mesh(new THREE.PlaneGeometry(16,9.2),new THREE.MeshBasicMaterial({color:0x44474f,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}));ap.rotation.x=-Math.PI/2;ap.position.set(138,.045,-54.0);scene.add(ap)}
   /* banqueta gris detras de los cajones y bordillo */
   const sw=new THREE.Mesh(new THREE.BoxGeometry(X1-X0+2,.18,4),new THREE.MeshBasicMaterial({color:0xb9bcc2}));sw.position.set((X0+X1)/2,.09,Z1+2);scene.add(sw);
-  /* calle de 2 vias que baja desde el estacionamiento hasta la rampa de subida (1 carril) */
-  {const c=document.createElement('canvas');c.width=256;c.height=128;const g=c.getContext('2d');g.fillStyle='#3d4047';g.fillRect(0,0,256,128);for(let i=0;i<1400;i++){const v=40+Math.random()*34|0;g.fillStyle='rgb('+v+','+v+','+(v+4)+')';g.fillRect(Math.random()*256,Math.random()*128,2,2)}
-    g.fillStyle='#f4f4f4';g.fillRect(0,4,256,4);g.fillRect(0,120,256,4);g.fillStyle='#ffc21a';g.fillRect(0,58,256,4);g.fillRect(0,66,256,4);
-    const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;
-    const mat=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2});
-    const pts=[],R=9,LX=103;const add=(a,b)=>pts.push([a,b]);
-    for(let xx=113;xx>=LX+R;xx-=1)add(xx,-34);
-    for(let k=1;k<=10;k++){const a=k/10*Math.PI/2;add(LX+R-R*Math.sin(a),-34-R+R*Math.cos(a))}
-    for(let zz=-44;zz>=-77.2;zz-=2)add(LX,zz);
-    for(let k=1;k<=10;k++){const a=k/10*Math.PI/2;add(LX-R+R*Math.cos(a),-77.2-R*Math.sin(a))}
-    add(85,-86.2);
-    const n=pts.length,pp=[],uu=[],ii=[];let len=0;
-    for(let i=0;i<n;i++){const p=pts[i],q=pts[Math.min(n-1,i+1)],o=pts[Math.max(0,i-1)];let dx=q[0]-o[0],dz=q[1]-o[1];const l=Math.hypot(dx,dz)||1;dx/=l;dz/=l;if(i)len+=Math.hypot(p[0]-pts[i-1][0],p[1]-pts[i-1][1]);
-      const f=Math.max(0,Math.min(1,(pts[i][0]<LX+.5&&pts[i][1]<-76?(i-(n-12))/11:0))),w=(13.2+(6.6-13.2)*f*f*(3-2*f))/2;
-      pp.push(p[0]-dz*w,.05,p[1]+dx*w,p[0]+dz*w,.05,p[1]-dx*w);uu.push(len/36,0,len/36,1);if(i<n-1){const a=i*2;ii.push(a,a+2,a+1,a+1,a+2,a+3)}}
-    const g2=new THREE.BufferGeometry();g2.setAttribute('position',new THREE.Float32BufferAttribute(pp,3));g2.setAttribute('uv',new THREE.Float32BufferAttribute(uu,2));g2.setIndex(ii);scene.add(new THREE.Mesh(g2,mat));GAR.street=pts}
-  /* arboles (los mismos modelos del mapa, mas chicos) y farolas de la carretera */
-  try{
-    const P=[],Rr=[];for(let xx=113;xx<=150;xx+=7.4)((Rr.length+P.length)%2?P:Rr).push([xx,-21.2]);
-    [[108.5,-48],[154,-47]].forEach(q=>Rr.push(q));
-    const mat=new THREE.MeshBasicMaterial({vertexColors:true});mat.color.setRGB(1.35,1.9,1.35);
-    const mk=(geo,L,sc)=>{if(!geo||!L.length)return;const im=new THREE.InstancedMesh(geo,mat,L.length),m=new THREE.Matrix4(),q=new THREE.Quaternion();L.forEach((l,i)=>{q.setFromEuler(new THREE.Euler(0,i*1.7,0));m.compose(new THREE.Vector3(l[0],0,l[1]),q,new THREE.Vector3(sc,sc,sc));im.setMatrixAt(i,m);SOL.push([l[0]-.5,l[1]-.5,l[0]+.5,l[1]+.5,0,8]);GAR.mine.push(SOL[SOL.length-1])});im.frustumCulled=false;scene.add(im)};
-    mk(window.__pineG,P,.34);mk(window.__rndG,Rr,.4)}catch(e){console.warn('lot trees',e)}
-  try{const T=mdlGet('lamp'),Ls=[[124,-23,138,-34],[152,-23,138,-34],[104,-56,112,-56],[112,-42,100,-42]];
+  /* jardineras con los arboles 3D del mapa (pinos) alrededor del estacionamiento */
+  {const gm=new THREE.MeshBasicMaterial({color:0x4a9e3a}),cm=new THREE.MeshBasicMaterial({color:0xc4c7cd});
+    const box=(x0,z0,x1,z1,h,m)=>{const b=new THREE.Mesh(new THREE.BoxGeometry(x1-x0,h,z1-z0),m);b.position.set((x0+x1)/2,h/2,(z0+z1)/2);scene.add(b)};
+    /* bordillo claro y jardinera de pasto: sur y poniente */
+    box(X0-.8,Z1,X1+.8,Z1+.7,.22,cm);box(X0-.8,Z1+.7,X1+.8,Z1+4.2,.12,gm);box(X0-.8,Z1+4.2,X1+.8,Z1+4.9,.22,cm);
+    box(X0-.8,Z0+10,X0,Z1,.22,cm);box(X1,Z0+10,X1+.8,Z1,.22,cm);
+    /* isletas de pasto entre el carril central y los cajones */
+    [[133.1,134],[142,142.9]].forEach(q=>box(q[0],-36.6,q[1],-24.6,.22,cm));
+    const T=[];for(let xx=114;xx<=151;xx+=8.5)T.push([xx,0,Z1+2.4,8,xx*1.3,1]);
+    try{prInst('pine',T,scene,new THREE.Color(1.55,1.7,1.45))}catch(e){console.warn('lot trees',e)}
+    T.forEach(t=>{SOL.push([t[0]-.5,t[2]-.5,t[0]+.5,t[2]+.5,0,8]);GAR.mine.push(SOL[SOL.length-1])})}
+  try{const T=mdlGet('lamp'),Ls=[[122,-20.5,130,-34],[152,-20.5,146,-34],[111,-48,125,-40],[152.5,-47,140,-40]];
     const mats=T.mats.map(m=>new THREE.MeshBasicMaterial({color:m.color,map:m.map,side:THREE.DoubleSide,toneMapped:false})),m4=new THREE.Matrix4(),q=new THREE.Quaternion();
     T.geos.forEach((g,k)=>{const im=new THREE.InstancedMesh(g,mats[T.d.meshes[k].m],Ls.length);Ls.forEach((l,i)=>{q.setFromEuler(new THREE.Euler(0,Math.atan2(l[3]-l[1],-(l[2]-l[0])),0));m4.compose(new THREE.Vector3(l[0],0,l[1]),q,new THREE.Vector3(1,1,1));im.setMatrixAt(i,m4)});im.frustumCulled=false;scene.add(im)});
     Ls.forEach(l=>{SOL.push([l[0]-.3,l[1]-.3,l[0]+.3,l[1]+.3,0,9]);GAR.mine.push(SOL[SOL.length-1])})}catch(e){console.warn('lot lamps',e)}
@@ -6173,7 +6162,7 @@ const GDV={on:0,sel:0,id:null,car:null,x:0,z:0,h:0,v:0,y:0,sa:0,rl:0,pt:0,nit:0,
 const GCARS=['mclaren','inc','oct','kart'],GCN={mclaren:'McLaren F1',inc:'Incredibile',oct:'Octane',kart:'Papu Kart'},GCC={mclaren:['#ff8a1f','#c44a00'],inc:['#2f9bff','#154fb0'],oct:['#9a5cff','#5527b8'],kart:['#2fd45b','#12843a']};
 const GRM={};   /* autos estacionados / manejados de otros jugadores */
 /* tamano de cada auto: la skin conserva su tamano normal (escala 1) y el auto se ajusta a ella. GKM afina cada modelo respecto al Octane */
-const GKM={mclaren:1.14,inc:.92,oct:1.0,kart:1.45};
+const GKM={mclaren:1.25,inc:1.22,oct:1.0,kart:1.45};
 function garKof(id){const m=(window.CARDATA&&CARDATA[id]&&CARDATA[id].meta)||{ds:1};return(GKM[id]||1)/((m.ds||1)*AVK)}
 function garCar(id){const c=carBuild(id),k=garKof(id);c.k=k;c.g.scale.setScalar(k);
   if(id==='oct')garOctExhaust(c);return c}
@@ -6331,9 +6320,10 @@ function garSend(){
   GDV.parked=0;GDV.on=0;garUiShow();gcarSend(0);toast('Auto guardado en el garage')}
 function garResp(){   /* Respawnear: el auto estacionado vuelve a la salida del garage (tu te quedas donde estas) */
   if(GDV.on||!GDV.parked||!GDV.car)return;
-  const p=garSlotPick(true);GDV.x=p.x;GDV.z=p.z;GDV.h=GAR.A;GDV.vh=GAR.A;GDV.v=0;GDV.sa=0;GDV.y=0;GDV.pt=0;
+  const p=garSlots().find(sl=>garSlotFree(sl,true));if(!p){toast('Estacionamiento lleno: espera a que se libere un lugar');return}
+  GDV.x=p.x;GDV.z=p.z;GDV.h=GAR.A;GDV.vh=GAR.A;GDV.v=0;GDV.sa=0;GDV.y=0;GDV.pt=0;
   GDV.car.g.position.set(p.x,.04,p.z);GDV.car.g.rotation.set(0,GAR.A,0);
-  garUiShow();gcarSend(1);toast('Tu auto volvió al garage')}
+  garUiShow();gcarSend(1);toast('Tu auto se estacionó')}
 /* ---- fisica y camara ---- */
 function garObst(){   /* autos de otros jugadores (manejando o estacionados): los autos chocan entre si */
   const o=[];for(const k in GRDRV){const a=GRDRV[k];if(a.gcar)o.push([a.dx,a.dz,a.dy||0,a.gcar.k||1])}
@@ -6503,19 +6493,21 @@ const RING={cx:-50,cz:20,hx:222,hz:122,R:84,W:24,P:[],L:0,ready:0,ramps:[]};
   RING.at=function(s){s=((s%RING.L)+RING.L)%RING.L;for(const sg of segs){if(s<=sg[0])return sg[1](s);s-=sg[0]}return segs[0][1](0)};
   /* toda la carretera va elevada (H) como un puente. Se sube por rampas de incorporacion (como las de una autopista real) */
   RING.H=15;RING.h=()=>RING.H;
-  const RW=6.6,OFF=RING.W/2+RW/2+.6,LR=110,TP=38;RING.OE=RING.W/2-3;
+  const RW=6.6,OFF=RING.W/2+RW/2+.6,LR=110,TP=50;RING.OE=RING.W/2-3;
   RING.RW=RW;RING.LR=LR;RING.TP=TP;RING.RL=LR+TP;
   /* M = punto donde se junta con el carril, d = sentido de subida, n = lado (fuera/dentro) */
-  RING.ramps=[{M:[-30,cz-hz],d:[1,0],n:[0,-1]},{M:[-60,cz-hz],d:[-1,0],n:[0,1],ex:1},{M:[-60,cz+hz],d:[-1,0],n:[0,1]},{M:[0,cz+hz],d:[1,0],n:[0,-1],ex:1}];
+  RING.ramps=[{M:[-20,cz-hz],d:[1,0],n:[0,-1]},{M:[-110,cz-hz],d:[-1,0],n:[0,1],ex:1},{M:[-80,cz+hz],d:[-1,0],n:[0,1]},{M:[0,cz+hz],d:[1,0],n:[0,-1],ex:1}];
   RING.ramps.forEach(r=>{r.off=OFF});
   const N=Math.ceil(RING.L/3);RING.N=N;
   for(let i=0;i<N;i++){const s=RING.L*i/N,p=RING.at(s);RING.P.push({s,x:p[0],z:p[1],tx:p[2],tz:p[3],h:RING.H,arc:Math.abs(p[2])<.9999&&Math.abs(p[3])<.9999})}
 })();
 const RSDF=(x,z)=>{const qx=Math.abs(x-RING.cx)-(RING.hx-RING.R),qz=Math.abs(z-RING.cz)-(RING.hz-RING.R);return Math.hypot(Math.max(qx,0),Math.max(qz,0))+Math.min(Math.max(qx,qz),0)-RING.R};
 /* perfil de una rampa: u = distancia recorrida desde el suelo */
-function rampProf(r,u){const L=RING.RL;return{h:u<=RING.LR?RING.H*u/RING.LR:RING.H,off:u<=RING.LR?r.off:(()=>{const t=(u-RING.LR)/RING.TP;return r.off+(RING.OE-r.off)*(t*t*(3-2*t))})()}}
+const _sm=t=>{t=Math.max(0,Math.min(1,t));return t*t*(3-2*t)};
+function rampProf(r,u){const hw0=RING.RW/2;if(u<=RING.LR)return{h:u<=RING.LR?RING.H*u/RING.LR:RING.H,off:r.off,hw:hw0};
+  const t=(u-RING.LR)/RING.TP,hw=hw0*(1-_sm((t-.4)/.6)),b=_sm(t/.2);return{h:RING.H,off:r.off*(1-b)+(RING.W/2+hw)*b,hw}}
 function rampH(r,x,z){const dx=x-r.M[0],dz=z-r.M[1],u=dx*r.d[0]+dz*r.d[1]+RING.RL;if(u<0||u>RING.RL)return -1;
-  const l=dx*r.n[0]+dz*r.n[1],p=rampProf(r,u);return Math.abs(l-p.off)<=RING.RW/2+.2?p.h:-1}
+  const l=dx*r.n[0]+dz*r.n[1],p=rampProf(r,u);return Math.abs(l-p.off)<=p.hw+.2?p.h:-1}
 /* altura de la carretera en (x,z) si estas sobre ella y llegas a esa altura (ref), si no 0 */
 function ringH(x,z,ref){
   let h=0;const d=RSDF(x,z);
@@ -6541,7 +6533,8 @@ function ringBuild(){
   scene.add(new THREE.Mesh(gm,roadMat));
   /* bordes: parapeto alto solo en las curvas; en las rectas solo una guarnicion baja (se puede saltar) */
   const sp=[],si=[],sc=[];let sn=0;
-  const wall=(side,y0o,y1o,col,thick,arcOnly)=>{for(let i=0;i<N;i++){const p=P[i],q=P[(i+1)%N];if(arcOnly===1&&!(p.arc&&q.arc))continue;if(arcOnly===2&&(p.arc&&q.arc))continue;
+  const accelNear=(px,pz)=>{for(const r of RING.ramps){const u=(px-r.M[0])*r.d[0]+(pz-r.M[1])*r.d[1]+RING.RL,l=(px-r.M[0])*r.n[0]+(pz-r.M[1])*r.n[1];if(u>RING.LR-3&&u<RING.RL+2&&l>W/2-1.2&&l<W/2+1.2)return true}return false};
+  const wall=(side,y0o,y1o,col,thick,arcOnly)=>{for(let i=0;i<N;i++){const p=P[i],q=P[(i+1)%N];if(arcOnly===1&&!(p.arc&&q.arc))continue;if(arcOnly===2&&(p.arc&&q.arc))continue;if(arcOnly===2&&accelNear(p.x+(-p.tz)*side*W/2,p.z+p.tx*side*W/2))continue;
       const f=(pp,o)=>[pp.x+(-pp.tz)*side*(W/2+(thick||0)),pp.h+o,pp.z+(pp.tx)*side*(W/2+(thick||0))];
       const a=f(p,y0o),b=f(q,y0o),c2=f(q,y1o),d=f(p,y1o);sp.push(...a,...b,...c2,...d);for(let k=0;k<4;k++)sc.push(col[0],col[1],col[2]);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4}};
   [-1,1].forEach(sd=>{wall(sd,-1.4,.02,[.62,.64,.68],0,0);wall(sd,.02,1.25,[.88,.9,.94],0,1);wall(sd,1.1,1.25,[1,.78,.2],0,1);wall(sd,.02,.35,[.9,.9,.92],0,2)});
@@ -6549,26 +6542,27 @@ function ringBuild(){
   /* rampas de incorporacion */
   const _rm={};const rampMat=ex=>{ex=ex?1:0;if(_rm[ex])return _rm[ex];const c=document.createElement('canvas');c.width=256;c.height=128;const x=c.getContext('2d');
     x.fillStyle='#3d4047';x.fillRect(0,0,256,128);for(let i=0;i<1400;i++){const v=40+Math.random()*34|0;x.fillStyle='rgb('+v+','+v+','+(v+4)+')';x.fillRect(Math.random()*256,Math.random()*128,1+Math.random()*2,1+Math.random()*2)}
-    x.fillStyle='#f4f4f4';x.fillRect(0,5,256,5);x.fillRect(0,118,256,5);
-    x.fillStyle='#f4f4f4';x.beginPath();if(!ex){x.moveTo(60,50);x.lineTo(130,50);x.lineTo(130,30);x.lineTo(190,64);x.lineTo(130,98);x.lineTo(130,78);x.lineTo(60,78)}else{x.moveTo(196,50);x.lineTo(126,50);x.lineTo(126,30);x.lineTo(66,64);x.lineTo(126,98);x.lineTo(126,78);x.lineTo(196,78)}x.closePath();x.fill();
+    x.fillStyle='#f4f4f4';x.fillRect(0,118,256,6);for(let q=0;q<256;q+=64)x.fillRect(q,5,32,5);
     const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.anisotropy=4;return _rm[ex]=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2})};
   const RL=RING.RL,hw=RING.RW/2,RPIL=[];
   RING.ramps.forEach(r=>{
     const nS=Math.ceil(RL/3),qp=[],qu=[],qi=[];
-    const at=(u,sd,y)=>{const p=rampProf(r,u),a=u-RL;return[r.M[0]+r.d[0]*a+r.n[0]*(p.off+sd*hw),y===undefined?p.h+.07:y,r.M[1]+r.d[1]*a+r.n[1]*(p.off+sd*hw)]};
-    for(let k=0;k<=nS;k++){const u=RL*k/nS;qp.push(...at(u,-1),...at(u,1));qu.push(u/36,0,u/36,1);if(k<nS){const a=k*2,b=a+2;qi.push(a,b,a+1,a+1,b,b+1)}}
+    const at=(u,sd,y)=>{const p=rampProf(r,u),a=u-RL;return[r.M[0]+r.d[0]*a+r.n[0]*(p.off+sd*p.hw),y===undefined?p.h+.07:y,r.M[1]+r.d[1]*a+r.n[1]*(p.off+sd*p.hw)]};
+    for(let k=0;k<=nS;k++){const u=Math.min(RL-.05,RL*k/nS);qp.push(...at(u,-1),...at(u,1));qu.push(u/36,0,u/36,1);if(k<nS){const a=k*2,b=a+2;qi.push(a,b,a+1,a+1,b,b+1)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(qp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(qu,2));g.setIndex(qi);scene.add(new THREE.Mesh(g,rampMat(r.ex)));
     /* terraplen: paredes laterales hasta el suelo + guarnicion y parapeto */
-    const nR=Math.ceil(RING.LR/3);
-    [-1,1].forEach(sd=>{for(let k=0;k<nR;k++){const u0=RING.LR*k/nR,u1=RING.LR*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5;
+    const nR0=Math.ceil(RING.LR/3);
+    [-1,1].forEach(sd=>{const ULIM=sd>0?RL-6:RING.LR,nR=Math.ceil(ULIM/3);for(let k=0;k<nR;k++){const u0=ULIM*k/nR,u1=ULIM*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5&&u1<=RING.LR;
       const quad=(A,B,C,D,col)=>{sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(col[0],col[1],col[2]);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4};
       if(lowQ)quad(a0,b0,b,a,[.62,.64,.68]);else quad(a,b,at(u1,sd,b[1]-.45),at(u0,sd,a[1]-.45),[.62,.64,.68]);quad(a,b,b1,a1,[.88,.9,.94]);
       /* colision del lado (caja alineada: la rampa va recta) */
       }
-      const u0=4,u1=RING.LR,p0=at(u0,sd),p1=at(u1,sd);
+      const u0=4,u1=ULIM,p0=at(u0,sd),p1=at(u1,sd);
       for(let u=u0;u<u1;u+=6){const A=at(u,sd),B=at(Math.min(u1,u+6),sd);SOL.push([Math.min(A[0],B[0])-.6,Math.min(A[2],B[2])-.6,Math.max(A[0],B[0])+.6,Math.max(A[2],B[2])+.6,u<RING.LR*.5?0:Math.max(0,A[1]-2.5),B[1]+7])}});
+    /* panza de piedra bajo la rampa (para que no se vea el asfalto desde abajo) */
+    for(let u=RING.LR*.5;u<RL-.5;u+=3){const u2=Math.min(RL-.5,u+3);const A=at(u,-1,rampProf(r,u).h-.45),B=at(u2,-1,rampProf(r,u2).h-.45),C=at(u2,1,rampProf(r,u2).h-.45),D=at(u,1,rampProf(r,u).h-.45);sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(.6,.62,.66);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4}
     /* pilares bajo la rampa (desde la mitad de la subida hasta el empalme) */
-    for(let u=RING.LR*.5+8;u<RL-2;u+=13){const p=rampProf(r,u),a=u-RL,px=r.M[0]+r.d[0]*a+r.n[0]*p.off,pz=r.M[1]+r.d[1]*a+r.n[1]*p.off;RPIL.push([px,pz,p.h,r.d[0]?1:0]);SOL.push([px-1.2,pz-1.2,px+1.2,pz+1.2,0,p.h-1.5])}
+    for(let u=RING.LR*.5+8;u<RL-10;u+=13){const p=rampProf(r,u),a=u-RL,px=r.M[0]+r.d[0]*a+r.n[0]*p.off,pz=r.M[1]+r.d[1]*a+r.n[1]*p.off;RPIL.push([px,pz,p.h,r.d[0]?1:0]);SOL.push([px-1.2,pz-1.2,px+1.2,pz+1.2,0,p.h-1.5])}
     /* cara de la rampa al llegar al carril */
     /* tapa del inicio (cuña en el suelo) */
   });
@@ -9264,6 +9258,7 @@ const GRS={meshes:[],dead:0};
 floor.material.map=noiseTex('#4a9e3a',['#3d8a2f','#5cb348','#6bc455','#2f7a26'],185,185);floor.material.needsUpdate=true;
 function makeGrass(){
   const EX=[];BASE_POS.forEach(([bx,bz,dr])=>{EX.push([bx-BW/2-1.4,dr>0?bz-35:bz-3,bx+BW/2+1.4,dr>0?bz+3.5:bz+35])});
+  EX.push([100,-86,158,-12]);
   EX.push([BELT_X0-2,BELT_Z-2.8,BELT_X1+2,BELT_Z+2.8],[SHOP_X-4.6,BELT_Z+SHOP_DZ-4.4,SHOP_X+4.8,BELT_Z+SHOP_DZ+4.4],[SHOP_X-4.6,BELT_Z-SHOP_DZ-4.4,SHOP_X+4.8,BELT_Z-SHOP_DZ+4.4],
     [CAS.X-44*CAS.S,CAS.Z-40*CAS.S,CAS.X+30*CAS.S,CAS.Z+40*CAS.S],[CAS.X+60,CAS.Z-6,-91,CAS.Z+6],[-102,6,-82,32]);
   const ok=(x,z)=>{for(let i=0;i<EX.length;i++){const r=EX[i];if(x>r[0]&&x<r[2]&&z>r[1]&&z<r[3])return false}if(typeof casConc==='function'&&casConc(x,z))return false;return true};
