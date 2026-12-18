@@ -5662,7 +5662,7 @@ try{const mer=(parts)=>{const P=[],C=[];parts.forEach(([g0,c,sh])=>{const g=g0.i
   const BM=[];
   window.__trees=()=>{const f=QPERF?.5:1;TM.forEach(m=>{m.count=Math.floor(m.userData.n*f)});mp.count=Math.floor(mp.userData.n*f);mr.count=Math.floor(mr.userData.n*f)};window.__trees()}catch(e){console.warn('arboles',e)}
 /* ===== MODELOS 3D (autos y maquinitas): un solo archivo que se descarga solo cuando hace falta ===== */
-const CARS_SRC='cars.f1bb51101b.js';
+const CARS_SRC='cars.b4f43712e5.js';
 const CARS={st:0,cbs:[],M:{},lit:0};
 function netBusy(){try{if(!NET.on)return;if(NET.host)bcast({t:'busy'});else if(NET.hostConn&&NET.hostConn.open)NET.hostConn.send({t:'busy'})}catch(e){}}
 function carsLoad(cb){
@@ -6243,10 +6243,10 @@ setTimeout(()=>{try{p3Load(garBuild)}catch(e){console.warn('garage',e)}},1500);
 
 /* ============ GARAGE: elegir auto, aparecer, manejar, bajarse ============ */
 const GDV={on:0,sel:0,id:null,car:null,x:0,z:0,h:0,v:0,y:0,sa:0,rl:0,pt:0,nit:0,hold:0,pp:new THREE.Vector3(),ci:-1,st:'',t:0,prev:null,parked:0,cin:0,sendT:0,spA:0,flames:0};
-const GCARS=['mclaren','inc','oct','kart'],GCN={mclaren:'McLaren F1',inc:'Incredibile',oct:'Octane',kart:'Papu Kart'},GCC={mclaren:['#ff8a1f','#c44a00'],inc:['#2f9bff','#154fb0'],oct:['#9a5cff','#5527b8'],kart:['#2fd45b','#12843a']};
+const GCARS=['mclaren','inc','oct','kart','por','bug','mus'],GCN={mclaren:'McLaren F1',inc:'Incredibile',oct:'Octane',kart:'Papu Kart',por:'Porsche 911',bug:'Bugatti Chiron',mus:'Mustang RTR'},GCC={mclaren:['#ff8a1f','#c44a00'],inc:['#2f9bff','#154fb0'],oct:['#9a5cff','#5527b8'],kart:['#2fd45b','#12843a'],por:['#e8e8f2','#8e93a8'],bug:['#2a7bff','#0a2a7a'],mus:['#ff7a1a','#b8420a']};
 const GRM={};   /* autos estacionados / manejados de otros jugadores */
 /* tamano de cada auto: la skin conserva su tamano normal (escala 1) y el auto se ajusta a ella. GKM afina cada modelo respecto al Octane */
-const GKM={mclaren:1.25,inc:1.22,oct:1.0,kart:1.45};
+const GKM={mclaren:1.25,inc:1.22,oct:1.0,kart:1.45,por:1.2,bug:1.25,mus:1.25};
 function garKof(id){const m=(window.CARDATA&&CARDATA[id]&&CARDATA[id].meta)||{ds:1};return(GKM[id]||1)/((m.ds||1)*AVK)}
 function garWheelFix(c){try{c.wheels.forEach(w=>{[w.sp,w.st,w.piv].forEach(o=>{o&&o.traverse&&o.traverse(m=>{if(m.isMesh&&m.material&&!m.material.__ds){const q=m.material.clone();q.side=THREE.DoubleSide;q.__ds=1;m.material=q}})})})}catch(e){}}
 function garCar(id){const c=carBuild(id),k=garKof(id);c.k=k;c.g.scale.setScalar(k);
