@@ -6307,7 +6307,8 @@ function garSpawn(){
   $g('gBt').style.height='11vh';$g('gBb').style.height='11vh';
   const T=$g('gTitle');T.innerHTML='<small>PAPU GARAGE</small>'+GCN[id].toUpperCase();setTimeout(()=>{T.style.opacity=1},350);
   garUiShow();gcarSend(1)}
-function garUiShow(){$g('garBtns').style.display=(GDV.parked&&!GDV.on&&GDV.car)?'flex':'none';$g('gHint').style.display=GDV.on&&GDV.st==='drive'?'block':'none';document.body.classList.toggle('gCin',GDV.on&&GDV.st==='cin')}
+function garOnIsland(){try{return !(CAS.in||RC.on||FN.on||(typeof ARC!=='undefined'&&ARC.cur>=0)||shopOpen||setOpen)}catch(e){return true}}
+function garUiShow(){$g('garBtns').style.display=(GDV.parked&&!GDV.on&&GDV.car&&garOnIsland())?'flex':'none';$g('gHint').style.display=GDV.on&&GDV.st==='drive'?'block':'none';document.body.classList.toggle('gCin',GDV.on&&GDV.st==='cin')}
 /* ---- bajarse / mandar / respawnear ---- */
 function garLeave(){   /* bajarse: el auto queda estacionado */
   if(!GDV.on)return;
@@ -6374,8 +6375,10 @@ function garPhys(dt){
   mx=Math.max(MAPB.x0,Math.min(MAPB.x1,mx));mz=Math.max(MAPB.z0,Math.min(MAPB.z1,mz));
   GDV.x=mx;GDV.z=mz;
   {const sh2=Math.sin(GDV.h),ch2=Math.cos(GDV.h),ref=GDV.y+3.2,hf=ringH(mx+sh2*2.4*k,mz+ch2*2.4*k,ref),hb=ringH(mx-sh2*2.4*k,mz-ch2*2.4*k,ref),hc=Math.max(ringH(mx,mz,ref),garH(mx,mz));
-    if(hc>GDV.y)GDV.y=hc;else GDV.y=Math.max(hc,GDV.y-Math.max(10,(GDV.y-hc)*10)*dt);   /* sube pegado a la rampa, baja suave */
-    const f2=(hf<hc-1.2||hf>hc+3)?hc:hf,b2=(hb<hc-1.2||hb>hc+3)?hc:hb;const tp=Math.abs(f2-b2)>.02?Math.max(-.4,Math.min(.4,Math.atan2(f2-b2,4.8*k))):0;GDV.pt+=(tp-GDV.pt)*Math.min(1,dt*10);if(GDV.y<.02)GDV.y=0}
+    if(hc>=GDV.y-.05){GDV.y=hc;GDV.vy=0;GDV.air=0}
+    else if(GDV.y-hc<.45&&!GDV.air){GDV.y=hc;GDV.vy=0}   /* baja pegado a la rampa */
+    else{GDV.air=1;GDV.vy=(GDV.vy||0)-46*dt;GDV.y+=GDV.vy*dt;if(GDV.y<=hc){GDV.y=hc;if(GDV.vy<-14)GDV.shk=.6;GDV.vy=0;GDV.air=0}}   /* caida libre con gravedad */
+    const f2=(hf<hc-1.2||hf>hc+3)?hc:hf,b2=(hb<hc-1.2||hb>hc+3)?hc:hb;const tp=Math.abs(f2-b2)>.02?Math.max(-.4,Math.min(.4,Math.atan2(f2-b2,4.8*k))):0;GDV.pt+=((GDV.air?Math.max(-.35,Math.min(.2,-(GDV.vy||0)*.02)):tp)-GDV.pt)*Math.min(1,dt*(GDV.air?3:10));if(GDV.y<.02)GDV.y=0}
   GDV.nit=(I.ni&&th>0&&vr>8)||GDV.mt>0||GDV.bo?1:0;GDV.bk=th<0&&GDV.v>1;GDV.dr=drifting;
   return I}
 function garPlace(dt){
@@ -6383,7 +6386,7 @@ function garPlace(dt){
   g.position.set(GDV.x,.04+GDV.y,GDV.z);g.rotation.order='YXZ';g.rotation.set(-GDV.pt,GDV.h,0);
   c.body.rotation.z+=((-GDV.sa*vr*.09*(GDV.dr?1.8:1))-c.body.rotation.z)*Math.min(1,dt*8);
   c.body.rotation.x+=(((GDV.bk?.025:0)-(GDV.nit?.02:0))-c.body.rotation.x)*Math.min(1,dt*6);
-  const sp=GDV.v/(c.wr*c.k)*dt;c.wheels.forEach(w=>{w.sp.rotation.x+=sp*((GDV.bo&&!w.front)?6:1);if(w.front)w.st.rotation.y=GDV.sa*.5});
+  const sp=GDV.v/(c.wr*c.k)*dt,spin=(GDV.bo||(GDV.dr&&GDV.slip))?(GDV.bo?42:26)*dt:0;c.wheels.forEach(w=>{w.sp.rotation.x+=(!w.front&&spin)?Math.max(sp,spin):sp;if(w.front)w.st.rotation.y=GDV.sa*.5});
   carSetBrake(c,GDV.bk);c.flames.forEach(f=>{f.visible=!!GDV.nit;if(GDV.nit){const s=.85+.3*Math.random();f.scale.set(s,s,s*(.9+.3*Math.random()))}});
   garFx(dt,c)}
 /* ---- sonido de motor (WebAudio, suave): tuyo mientras manejas y el de otros segun la distancia ---- */
@@ -6391,17 +6394,17 @@ const ENG={v:[],idle:0};
 function engVoice(i){if(ENG.v[i])return ENG.v[i];const C=SFX.ctx;if(!C)return null;
   const o1=C.createOscillator(),o2=C.createOscillator(),f=C.createBiquadFilter(),g=C.createGain();o1.type='sawtooth';o2.type='square';f.type='lowpass';f.frequency.value=400;f.Q.value=1.2;g.gain.value=0;
   o1.connect(f);o2.connect(f);f.connect(g);g.connect(C.destination);o1.start();o2.start();return ENG.v[i]={o1,o2,f,g}}
-function engSet(i,rpm,vol){const v=engVoice(i);if(!v)return;const C=SFX.ctx,t=C.currentTime,b=32+rpm*64;
-  v.o1.frequency.setTargetAtTime(b,t,.06);v.o2.frequency.setTargetAtTime(b*.5,t,.06);v.f.frequency.setTargetAtTime(240+rpm*760,t,.08);
+function engSet(i,rpm,vol){const v=engVoice(i);if(!v)return;const C=SFX.ctx,t=C.currentTime,b=58+rpm*125;
+  v.o1.frequency.setTargetAtTime(b,t,.06);v.o2.frequency.setTargetAtTime(b*.5,t,.06);v.f.frequency.setTargetAtTime(380+rpm*1100,t,.08);
   v.g.gain.setTargetAtTime((bgmOn&&!document.hidden)?vol*Math.min(1,VOL.f*2.2)*.12:0,t,.1)}
-function engRpm(v,thr){const a=Math.abs(v),G=[0,16,32,50,200],g=a<16?0:a<32?1:a<50?2:3,f=(a-G[g])/(G[g+1]-G[g]);return Math.min(1,.16+.6*Math.min(1,f)+(thr?.14:0))}
+function engRpm(v,thr,nit){const a=Math.abs(v),G=[0,16,32,50,200],g=a<16?0:a<32?1:a<50?2:3,f=(a-G[g])/(G[g+1]-G[g]);return Math.min(1.35,.16+.6*Math.min(1,f)+(thr?.14:0)+(nit?.3:0))}
 function garEngTick(dt){
   let act=false;
   if(GDV.on&&GDV.car){if(!SFX.ctx)try{sfxInit()}catch(e){}if(SFX.ctx){try{if(SFX.ctx.state==='suspended')SFX.ctx.resume()}catch(e){}
-    engSet(0,GDV.bo?.95:engRpm(GDV.v,(keys.w||keys.ArrowUp||RC.m.gas)),GDV.st==='cin'?.55:1);act=true}}
+    engSet(0,GDV.bo?.95:engRpm(GDV.v,(keys.w||keys.ArrowUp||RC.m.gas),GDV.nit),GDV.st==='cin'?.55:1);act=true}}
   else if(ENG.v[0])engSet(0,.15,0);
   if(SFX.ctx){const L=[];for(const k in GRDRV){const a=GRDRV[k];if(!a.gcar)continue;const v=sfxVol(a.dx,a.dz);if(v>.02)L.push([v,a])}
-    L.sort((p,q)=>q[0]-p[0]);for(let i=0;i<2;i++){if(L[i]){engSet(1+i,engRpm(L[i][1]._sp||0,Math.abs(L[i][1]._sp||0)>3),L[i][0]*.7);act=true}else if(ENG.v[1+i])engSet(1+i,.15,0)}}
+    L.sort((p,q)=>q[0]-p[0]);for(let i=0;i<2;i++){if(L[i]){engSet(1+i,engRpm(L[i][1]._sp||0,Math.abs(L[i][1]._sp||0)>3,Math.abs(L[i][1]._sp||0)>62),L[i][0]*.7);act=true}else if(ENG.v[1+i])engSet(1+i,.15,0)}}
   if(act)ENG.idle=0;else{ENG.idle+=dt;if(ENG.idle>4&&ENG.v.length){ENG.v.forEach(v=>{if(v){try{v.o1.stop();v.o2.stop();v.g.disconnect()}catch(e){}}});ENG.v=[]}}}
 /* ---- humo y chispas (Sprites reutilizables) ---- */
 const GFX={pool:null,i:0,tx:null,act:0};
@@ -6430,6 +6433,7 @@ function garTick(dt,now){
   if(mode==='garage'&&GDV.st!=='pick'){}
   /* autos de otros */
   garRemTick(dt,now);garFxTick(dt);garEngTick(dt);
+  {const sh=GDV.parked&&!GDV.on&&GDV.car&&garOnIsland()?'flex':'none',b=$g('garBtns');if(b.style.display!==sh)b.style.display=sh}
   if(!GDV.on||!GDV.car)return;
   GDV.t+=dt;const I=garPhys(dt);garPlace(dt);garSeat();
   if(GDV.st==='cin'){   /* camara de cinematica: orbita baja alrededor del auto y luego pasa detras */
@@ -6498,10 +6502,10 @@ const RING={cx:-50,cz:20,hx:222,hz:122,R:84,W:24,P:[],L:0,ready:0,ramps:[]};
   RING.at=function(s){s=((s%RING.L)+RING.L)%RING.L;for(const sg of segs){if(s<=sg[0])return sg[1](s);s-=sg[0]}return segs[0][1](0)};
   /* toda la carretera va elevada (H) como un puente. Se sube por rampas de incorporacion (como las de una autopista real) */
   RING.H=15;RING.h=()=>RING.H;
-  const RW=6.6,OFF=RING.W/2+RW/2+.6,LR=110,TP=50;RING.OE=RING.W/2-3;
+  const RW=9,OFF=RING.W/2+RW/2+.6,LR=110,TP=60;RING.OE=RING.W/2-3;
   RING.RW=RW;RING.LR=LR;RING.TP=TP;RING.RL=LR+TP;
   /* M = punto donde se junta con el carril, d = sentido de subida, n = lado (fuera/dentro) */
-  RING.ramps=[{M:[-20,cz-hz],d:[1,0],n:[0,-1]},{M:[-110,cz-hz],d:[-1,0],n:[0,1],ex:1},{M:[-80,cz+hz],d:[-1,0],n:[0,1]},{M:[0,cz+hz],d:[1,0],n:[0,-1],ex:1}];
+  RING.ramps=[{M:[-8,cz-hz],d:[1,0],n:[0,-1]},{M:[-110,cz-hz],d:[-1,0],n:[0,1],ex:1},{M:[-96,cz+hz],d:[-1,0],n:[0,1]},{M:[0,cz+hz],d:[1,0],n:[0,-1],ex:1}];
   RING.ramps.forEach(r=>{r.off=OFF});
   const N=Math.ceil(RING.L/3);RING.N=N;
   for(let i=0;i<N;i++){const s=RING.L*i/N,p=RING.at(s);RING.P.push({s,x:p[0],z:p[1],tx:p[2],tz:p[3],h:RING.H,arc:Math.abs(p[2])<.9999&&Math.abs(p[3])<.9999})}
@@ -6557,7 +6561,7 @@ function ringBuild(){
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(qp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(qu,2));g.setIndex(qi);scene.add(new THREE.Mesh(g,rampMat(r.ex)));
     /* terraplen: paredes laterales hasta el suelo + guarnicion y parapeto */
     const nR0=Math.ceil(RING.LR/3);
-    [-1,1].forEach(sd=>{const ULIM=sd>0?RING.LR+.4*RING.TP:RING.LR,nR=Math.ceil(ULIM/3);for(let k=0;k<nR;k++){const u0=ULIM*k/nR,u1=ULIM*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5&&u1<=RING.LR;
+    [-1,1].forEach(sd=>{const ULIM=sd>0?RL-3:RING.LR,nR=Math.ceil(ULIM/3);for(let k=0;k<nR;k++){const u0=ULIM*k/nR,u1=ULIM*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5&&u1<=RING.LR;
       const quad=(A,B,C,D,col)=>{sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(col[0],col[1],col[2]);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4};
       if(lowQ)quad(a0,b0,b,a,[.62,.64,.68]);else quad(a,b,at(u1,sd,b[1]-.45),at(u0,sd,a[1]-.45),[.62,.64,.68]);quad(a,b,b1,a1,[.88,.9,.94]);
       /* colision del lado (caja alineada: la rampa va recta) */
