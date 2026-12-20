@@ -1711,7 +1711,7 @@ const BELT_HR=2.6,BELT_BW=4.2,BV={tex:[],piv:[],fl:[]};
     const pts=new THREE.Points(pg,new THREE.PointsMaterial({size:3.2,map:dotT,color:NEON,transparent:true,blending:THREE.AdditiveBlending,depthWrite:false,fog:false,opacity:.75}));pts.frustumCulled=false;ROOT.add(pts)}
   /* pedestal bajo cada Papu (disco oscuro + anillo neon): una sola instancia por Papu */
   {const dg=new THREE.CircleGeometry(1.25,28).rotateX(-Math.PI/2),rg=new THREE.RingGeometry(1.02,1.25,36).rotateX(-Math.PI/2);
-    BV.pd=new THREE.InstancedMesh(dg,B(0x0b1a26),90);BV.pr=new THREE.InstancedMesh(rg,B(NEON,{fog:false}),90);BV.pd.count=BV.pr.count=0;BV.pd.frustumCulled=BV.pr.frustumCulled=false;
+    BV.pd=new THREE.InstancedMesh(dg,B(0x0b1a26,{polygonOffset:true,polygonOffsetFactor:-6,polygonOffsetUnits:-6}),90);BV.pr=new THREE.InstancedMesh(rg,B(NEON,{fog:false,polygonOffset:true,polygonOffsetFactor:-8,polygonOffsetUnits:-8}),90);BV.pd.count=BV.pr.count=0;BV.pd.frustumCulled=BV.pr.frustumCulled=false;
     [BV.pd,BV.pr].forEach(m=>{m.renderOrder=2;ROOT.add(m)});BV.o=new THREE.Object3D()}
   /* AGUJERO BLANCO central */
   {const G=new THREE.Group();G.position.set(BELT_C,0,Z);ROOT.add(G);BV.hole=G;
@@ -1740,11 +1740,18 @@ function beltFx(dt,now){
   if(BV.sp){const a=BV.sp.geometry.attributes.position,HR=BELT_HR;BV.sd.forEach((s,i)=>{const p=(s[2]+T*.22*s[3])%1,ang=s[0]+T*.8*s[3],r=s[1]*(1-.5*p);a.setXYZ(i,Math.cos(ang)*r,.3+p*7,Math.sin(ang)*r)});a.needsUpdate=true}
   if(BV.dm){const d=BV.o,n=BV.P.length;for(let i=0;i<n;i++){const p=BV.P[i];d.position.set(p[0],1.5+.12*Math.sin(T*2+i),p[1]);d.rotation.set(0,T*1.6+i,0);d.updateMatrix();BV.dm.setMatrixAt(i,d.matrix)}BV.dm.instanceMatrix.needsUpdate=true;d.rotation.set(0,0,0)}
   if(BV.pd){const d=BV.o,n=Math.min(90,items.length);BV.pd.count=BV.pr.count=n;
-    for(let i=0;i<n;i++){const o=items[i],s=o.g.scale.x;d.position.set(itemX(o,now),.2,BELT_Z);d.scale.setScalar(s);d.updateMatrix();BV.pd.setMatrixAt(i,d.matrix);BV.pr.setMatrixAt(i,d.matrix)}
+    for(let i=0;i<n;i++){const o=items[i],s=o.g.scale.x;d.position.set(itemX(o,now),.215,BELT_Z);d.scale.setScalar(s);d.updateMatrix();BV.pd.setMatrixAt(i,d.matrix);BV.pr.setMatrixAt(i,d.matrix)}
     d.scale.setScalar(1);BV.pd.instanceMatrix.needsUpdate=BV.pr.instanceMatrix.needsUpdate=true}
 }
-function beltSink(o){const dd=Math.abs(o.g.position.x-BELT_C),W=BELT_HR+1.4;
+function beltSink(o){o.g.position.y=.235;o.g.rotation.y=o.d<0?Math.PI:0;const dd=Math.abs(o.g.position.x-BELT_C),W=BELT_HR+1.4;
   if(dd<W){const s=Math.max(.04,Math.min(1,(dd-.8)/(W-.8)));o.g.scale.setScalar(s);o.sk=1}else if(o.sk){o.g.scale.setScalar(1);o.sk=0}}
+
+/* altura de la cinta para quien camina: losa y bordes con relieve suave (se pisan, no hay que saltar) */
+function beltH(x,z,ref){
+  if(x<BELT_X0-.5||x>BELT_X1+.5)return 0;const dz=Math.abs(z-BELT_Z);if(dz>3.05)return 0;
+  if(Math.abs(x-BELT_C)<BELT_HR+.4)return 0;
+  const h=dz<=2.1?.19:dz<=2.5?.19+.22*(dz-2.1)/.4:.41-(dz>2.9?.22*(dz-2.9)/.15:0);
+  return h<=ref?h:0}
 
 
 /* ARCO de entrada: ahora es la salida con Freddy Papu (mas abajo, despues de crear los rigs) */
@@ -1788,8 +1795,9 @@ function groundY(x,z,ref){
     }
     if(b.nf>1&&lx>=14&&lx<=22.6){const y=stairY(b,lx,zl,ref);if(y>best)best=y}
   }
-  if(window.__ringOK){const rh=ringH(x,z,ref);if(rh>best)best=rh}
+  if(window.__ringOK){const rh=ringHP(x,z,ref);if(rh>best)best=rh}
   if(window.__garOK){const gh=garH(x,z);if(gh>best&&gh<=ref)best=gh}
+  {const bh=(typeof beltH==='function'?beltH(x,z,ref):0);if(bh>best)best=bh}
   return best;
 }
 /* los rectangulos solidos pueden llevar rango de altura [y0,y1]: asi las paredes de un piso no estorban en otro */
@@ -1814,6 +1822,7 @@ function camClip(tx,ty,tz,dx,dy,dz){
     let t0=0,t1=1,ok=true;const ax=[[tx,dx,r[0]-M,r[2]+M],[ty,dy,r[4]-M,r[5]+M],[tz,dz,r[1]-M,r[3]+M]];
     for(let i=0;i<3;i++){const [o,d,lo,hi]=ax[i];if(Math.abs(d)<1e-9){if(o<lo||o>hi){ok=false;break}}else{let a=(lo-o)/d,c=(hi-o)/d;if(a>c){const q=a;a=c;c=q}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1){ok=false;break}}}
     if(ok&&t0>0&&t0<tm)tm=t0}}
+  if(typeof garClip==='function')tm=Math.min(tm,garClip(tx,ty,tz,dx,dy,dz));
   return tm}
 function stairBlk(b,x,z,y){const F=TW[0],lx=(x-b.cx)*b.dir,zl=(z-b.gz)*b.dir;
   if(lx>=F.x0-.4&&lx<=F.x1+.4&&zl>=F.ze-.4&&zl<=F.zs){const t=(zl-F.zs)/(F.ze-F.zs),i=Math.min(F.n-1,Math.max(0,Math.floor(t*F.n))),sy=F.ys+(i+1)*(F.ye-F.ys)/F.n;return y<sy-1.6}
@@ -4093,7 +4102,7 @@ const BELT_XS=a=>a<0?BELT_X1-2:BELT_X0+2;
 let BELTK=1;const itemX=(o,now)=>o.x0+(o.d<0?-1:1)*BELT_V*BELTK*(now-o.born)/1000;
 const beltGone=(o,now)=>{const x=itemX(o,now);return o.d<0?x<=BELT_C+.9:x>=BELT_C-.9};
 function setBeltK(k){k=Math.max(.2,Math.min(10,+k||1));if(Math.abs(k-BELTK)<.001)return;const n=performance.now();items.forEach(o=>{o.x0=itemX(o,n);o.born=n});BELTK=k;try{paintBs()}catch(e){}}
-function takeItem(g,lv,cost){held=g;carryHeld(held);player.add(held);if(cost>0)srv('buy',{lvl:lv});toast('Compraste '+NAMES[lv]+' por $'+fm(cost)+' ($'+fc(INC[lv])+'/s). ¡Llévalo a tu base!')}
+function takeItem(g,lv,cost){g.rotation.y=0;held=g;carryHeld(held);player.add(held);if(cost>0)srv('buy',{lvl:lv});toast('Compraste '+NAMES[lv]+' por $'+fm(cost)+' ($'+fc(INC[lv])+'/s). ¡Llévalo a tu base!')}
 /* ====== jugadores remotos ====== */
 const MKRIG=[()=>buildRig(SKIN,scanGeo,{map:scanTex}),()=>buildRig(SKB,scanGeoB,{map:scanTexB,vertexColors:!HASTEX_B}),()=>buildRig(SKC,scanGeoC,{map:scanTexC}),()=>buildRig(SKD,scanGeoD,{map:scanTexD}),()=>buildRig(SKE,scanGeoE,{map:scanTexE})].concat(Array.from({length:6},()=>mkCubeRig)).concat([mkFredRig]);MKRIG[9]=()=>buildRig(SKG,scanGeoG,{map:scanTexG});MKRIG[10]=()=>buildRig(SKH,scanGeoH,{map:scanTexH});MKRIG[8]=()=>buildRig(SKI,scanGeoI,{map:scanTexI});MKRIG[5]=()=>buildRig(SKJ,scanGeoJ,{map:scanTexJ});MKRIG[6]=()=>buildRig(SKK,scanGeoK,{map:scanTexK});MKRIG[7]=()=>buildRig(SKL,scanGeoL,{map:scanTexL});
 function makeAvatar(skin,name){
@@ -5662,7 +5671,7 @@ try{const mer=(parts)=>{const P=[],C=[];parts.forEach(([g0,c,sh])=>{const g=g0.i
   const BM=[];
   window.__trees=()=>{const f=QPERF?.5:1;TM.forEach(m=>{m.count=Math.floor(m.userData.n*f)});mp.count=Math.floor(mp.userData.n*f);mr.count=Math.floor(mr.userData.n*f)};window.__trees()}catch(e){console.warn('arboles',e)}
 /* ===== MODELOS 3D (autos y maquinitas): un solo archivo que se descarga solo cuando hace falta ===== */
-const CARS_SRC='cars.c1ed51b193.js';
+const CARS_SRC='cars.1ad00e26bf.js';
 const CARS={st:0,cbs:[],M:{},lit:0};
 function netBusy(){try{if(!NET.on)return;if(NET.host)bcast({t:'busy'});else if(NET.hostConn&&NET.hostConn.open)NET.hostConn.send({t:'busy'})}catch(e){}}
 function carsLoad(cb){
@@ -6196,12 +6205,12 @@ function garWalls(){
       const n=Math.max(2,Math.ceil(Math.max(Math.hypot(ux,uz),Math.hypot(vx,vz),Math.hypot(C[0]-B[0],C[2]-B[2]))/.12));
       for(let i=0;i<=n;i++)for(let j=0;j<=n-i;j++){const a=i/n,b=j/n,x=A[0]+ux*a+vx*b,z=A[2]+uz*a+vz*b,kx=Math.floor(x/cl),kz=Math.floor(z/cl);cells.set(kz*4096+kx,[kx,kz])}}});
   const rows={};cells.forEach(c=>{(rows[c[1]]=rows[c[1]]||[]).push(c[0])});
-  const put=(x0,z0,x1,z1)=>{const A=garW(x0,z0),B=garW(x1,z1),r=[Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[0],B[0]),Math.max(A[1],B[1])];r[4]=0;r[5]=13;SOL.push(r);GAR.mine.push(r);return r};
+  const put=(x0,z0,x1,z1)=>{const A=garW(x0,z0),B=garW(x1,z1),r=[Math.min(A[0],B[0]),Math.min(A[1],B[1]),Math.max(A[0],B[0]),Math.max(A[1],B[1])];r[4]=0;r[5]=13;SOL.push(r);GAR.mine.push(r);(GAR.walls=GAR.walls||[]).push(r);return r};
   for(const kz in rows){const xs=rows[kz].sort((a,b)=>a-b);let s0=xs[0],pr=xs[0];
     for(let i=1;i<=xs.length;i++){if(i===xs.length||xs[i]!==pr+1){put(s0*cl,kz*cl,(pr+1)*cl,(+kz+1)*cl);s0=xs[i];}pr=xs[i]}}
   put(-2.55,3.2,-1.15,3.5);   /* reja del patio (porton cerrado) */
   GAR.doorSol=[put(4.3,.7,9.3,1.2)];
-  {const r=[133.7,-81.8,140.7,-80.3,0,13];SOL.push(r);GAR.mine.push(r)}   /* puerta trasera cerrada */
+  {const r=[133.7,-81.8,140.7,-80.3,0,13];SOL.push(r);GAR.mine.push(r);GAR.walls.push(r)}   /* puerta trasera cerrada */
 }
 
 /* ===== estacionamiento: explanada con 6 cajones a los lados, carril central libre frente al garage, calle de 2 vias hacia la rampa ===== */
@@ -6300,7 +6309,7 @@ function garDoorTick(dt){
 #gar .gc.sel{outline:4px solid #ffd23a;transform:translateY(-3px)}
 #gar .go{margin:12px auto 0;display:block;width:78%;padding:10px 0;border-radius:16px;border:4px solid #150a45;background:linear-gradient(#7cf58b,#1fc44f);color:#0b3a16;font:900 1.25rem var(--wf,sans-serif);cursor:pointer;box-shadow:0 5px 0 #0b0630,inset 0 4px 0 rgba(255,255,255,.5);text-shadow:0 2px 0 rgba(255,255,255,.4)}
 #gar .gn{margin-top:8px;font:900 .95rem var(--wf,sans-serif);color:#cfc2ff}
-#garBtns{position:fixed;left:50%;top:calc(env(safe-area-inset-top,0px) + 62px);transform:translateX(-50%);z-index:5;display:none;gap:8px}
+#garBtns{display:none}#garBtns button{position:fixed;z-index:5;white-space:nowrap;left:0;top:0;visibility:hidden}#garBtns.pl button{visibility:visible}
 #garBtns button{margin:0;padding:7px 14px;border-radius:14px;border:3px solid #150a45;font:900 .8rem var(--wf,sans-serif);cursor:pointer;color:#fff;box-shadow:0 4px 0 #0b0630,inset 0 3px 0 rgba(255,255,255,.4);text-shadow:0 2px 0 rgba(0,0,0,.35)}
 #garBtns .b1{background:linear-gradient(#a98bff,#6a3df0)}#garBtns .b2{background:linear-gradient(#ffb04a,#f06a00)}
 #gHint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 58px);z-index:5;display:none;padding:4px 12px;border-radius:12px;background:rgba(21,10,69,.82);border:2px solid #fff;color:#fff;font:900 .74rem var(--wf,sans-serif);white-space:nowrap;pointer-events:none}
@@ -6447,7 +6456,13 @@ function garPhys(dt){
   const PR=[[2.8,0],[-2.6,0],[2.4,1.4],[2.4,-1.4],[-2.2,1.4],[-2.2,-1.4],[0,1.5],[0,-1.5]];
   const hit=(x,z)=>PR.some(o=>{const ox=sh*o[0]*kk+ch*o[1]*kk,oz=ch*o[0]*kk-sh*o[1]*kk;return hitSolid(x+ox,z+oz,GDV.y,GDV.x+ox,GDV.z+oz)});
   let mx=GDV.x,mz=GDV.z,blocked=false;
-  if(!hit(nx,nz)){mx=nx;mz=nz}else if(!hit(nx,GDV.z)){mx=nx;blocked=true}else if(!hit(GDV.x,nz)){mz=nz;blocked=true}else blocked=true;
+  if(!hit(nx,nz)){mx=nx;mz=nz}else if(!hit(nx,GDV.z)){mx=nx;blocked=true}else if(!hit(GDV.x,nz)){mz=nz;blocked=true}
+  else{blocked=true;const ddx=nx-GDV.x,ddz=nz-GDV.z;for(const a of[.35,-.35,.7,-.7,1.1,-1.1]){const c=Math.cos(a),s=Math.sin(a),rx=GDV.x+(ddx*c-ddz*s)*.7,rz=GDV.z+(ddx*s+ddz*c)*.7;if(!hit(rx,rz)){mx=rx;mz=rz;break}}}
+  /* si el auto quedo metido dentro de un solido (caiste encima de un borde), se le saca hacia el espacio libre mas cercano */
+  {const hit0=(x,z)=>PR.some(o=>hitSolid(x+sh*o[0]*kk+ch*o[1]*kk,z+ch*o[0]*kk-sh*o[1]*kk,GDV.y));
+   if(hit0(mx,mz)){GDV.stk=(GDV.stk||0)+dt;let bx=null;for(let rr=.5;rr<=7&&!bx;rr+=.5)for(let q=0;q<16;q++){const an=q*Math.PI/8,tx=mx+Math.sin(an)*rr,tz=mz+Math.cos(an)*rr;if(!hit0(tx,tz)){bx=[tx,tz];break}}
+     if(bx){const dx=bx[0]-mx,dz=bx[1]-mz,d=Math.hypot(dx,dz),m=Math.min(d,(6+GDV.stk*10)*dt);mx+=dx/d*m;mz+=dz/d*m;GDV.v*=.9}}
+   else GDV.stk=0}
   if(blocked){GDV.bkN=(GDV.bkN||0)+1;if(Math.abs(GDV.v)>12)GDV.shk=.5;GDV.v*=.6;GDV.vh+=(GDV.h-GDV.vh)*.5;
     if(GDV.bkN>10){const bx=-Math.sin(GDV.vh)*(GDV.v>=0?1:-1),bz=-Math.cos(GDV.vh)*(GDV.v>=0?1:-1);if(!hit(GDV.x+bx*.35,GDV.z+bz*.35)){mx=GDV.x+bx*.35;mz=GDV.z+bz*.35}GDV.v*=.5}}else GDV.bkN=0;
   /* choque entre autos */
@@ -6482,8 +6497,12 @@ function engRpm(v,thr,nit){const a=Math.abs(v),G=[0,16,32,50,200],g=a<16?0:a<32?
 function garEngTick(dt){
   let act=false;
   if(GDV.on&&GDV.car){if(!SFX.ctx)try{sfxInit()}catch(e){}if(SFX.ctx){try{if(SFX.ctx.state==='suspended')SFX.ctx.resume()}catch(e){}
-    engSet(0,GDV.bo?.95:engRpm(GDV.v,(keys.w||keys.ArrowUp||RC.m.gas),GDV.nit),GDV.st==='cin'?.55:1);act=true}}
-  else if(ENG.v[0])engSet(0,.15,0);
+    /* mismo motor (muestras reales + reglas) que en carrera */
+    if(!GDV.eo){GDV.eo=1;rcEngine(true)}
+    const th=GDV.bo?1:((keys.w||keys.ArrowUp||RC.m.gas)?1:0);
+    try{rcEngTick({v:GDV.v,st:{vmax:75},nit:GDV.nit,boost:0},th)}catch(e){}
+    if(RC.au&&RC.au.g)RC.au.g.gain.setTargetAtTime(bgmOn?(GDV.st==='cin'?.5:.9):0,SFX.ctx.currentTime,.1);act=true}}
+  else{if(GDV.eo){GDV.eo=0;rcEngine(false)}if(ENG.v[0])engSet(0,.15,0)}
   if(SFX.ctx){const L=[];for(const k in GRDRV){const a=GRDRV[k];if(!a.gcar)continue;const v=sfxVol(a.dx,a.dz);if(v>.02)L.push([v,a])}
     L.sort((p,q)=>q[0]-p[0]);for(let i=0;i<2;i++){if(L[i]){engSet(1+i,engRpm(L[i][1]._sp||0,Math.abs(L[i][1]._sp||0)>3,Math.abs(L[i][1]._sp||0)>62),L[i][0]*.7);act=true}else if(ENG.v[1+i])engSet(1+i,.15,0)}}
   if(act)ENG.idle=0;else{ENG.idle+=dt;if(ENG.idle>4&&ENG.v.length){ENG.v.forEach(v=>{if(v){try{v.o1.stop();v.o2.stop();v.g.disconnect()}catch(e){}}});ENG.v=[]}}}
@@ -6515,6 +6534,7 @@ function garTick(dt,now){
   /* autos de otros */
   garRemTick(dt,now);garFxTick(dt);garEngTick(dt);
   {const sh=GDV.parked&&!GDV.on&&GDV.car&&garOnIsland()?'flex':'none',b=$g('garBtns');if(b.style.display!==sh)b.style.display=sh}
+  garBtnPlace();
   if(!GDV.on||!GDV.car)return;
   GDV.t+=dt;const I=garPhys(dt);garPlace(dt);garSeat();
   if(GDV.st==='cin'){   /* camara de cinematica: orbita baja alrededor del auto y luego pasa detras */
@@ -6571,6 +6591,41 @@ function garBoard(){   /* subirte a tu auto estacionado */
   GDV.on=1;GDV.parked=0;GDV.st='drive';GDV.hold=0;GDV.v=0;document.body.classList.add('gDrv');
   if(MOB){try{$('rcBtns').style.display='block';$('rbIt').style.display='none'}catch(e){}}
   garUiShow();gcarSend(1)}
+
+/* camara del lobby dentro/cerca del garage: no atraviesa paredes ni techo */
+function garClip(tx,ty,tz,dx,dy,dz){
+  if(!GAR.ready||!GAR.walls)return 1;
+  if(Math.abs(tx-GAR.X)>40||Math.abs(tz-GAR.Z)>40)return 1;
+  let tm=1;const M=.45;
+  const rs=GAR.walls.slice();GAR.doorSol.forEach(r=>{if(rs.indexOf(r)<0&&SOL.indexOf(r)>=0)rs.push(r)});
+  for(const r of rs){let t0=0,t1=1,ok=true;
+    const ax=[[tx,dx,r[0]-M,r[2]+M],[tz,dz,r[1]-M,r[3]+M]];
+    for(let i=0;i<2;i++){const [o,d,lo,hi]=ax[i];
+      if(Math.abs(d)<1e-9){if(o<lo||o>hi){ok=false;break}}
+      else{let a=(lo-o)/d,c=(hi-o)/d;if(a>c){const q=a;a=c;c=q}if(a>t0)t0=a;if(c<t1)t1=c;if(t0>t1){ok=false;break}}}
+    if(ok&&t0>0&&t0<tm)tm=t0}
+  /* techo: si el jugador esta dentro del taller la camara no sube mas alla del techo */
+  if(GAR.roofY===undefined){GAR.roofY=null;try{GAR.g.updateMatrixWorld(true);const rc=new THREE.Raycaster(),o=new THREE.Vector3(7,1,-3.1);GAR.inner.localToWorld(o);rc.set(o,new THREE.Vector3(0,1,0));const h=rc.intersectObject(GAR.g,true).filter(i=>i.point.y>o.y+1.5);if(h.length)GAR.roofY=h[0].point.y}catch(e){}}
+  if(GAR.roofY!==null&&dy>1e-6){    if(GAR.bx0===undefined){let a=1e9,b=-1e9,c=1e9,e=-1e9;GAR.walls.forEach(r=>{a=Math.min(a,r[0]);b=Math.max(b,r[2]);c=Math.min(c,r[1]);e=Math.max(e,r[3])});GAR.bx0=a;GAR.bx1=b;GAR.bz0=c;GAR.bz1=e}
+    if(tx>GAR.bx0&&tx<GAR.bx1&&tz>GAR.bz0&&tz<GAR.bz1&&ty<GAR.roofY){const cap=(GAR.roofY-.5-ty)/dy;if(cap<tm)tm=Math.max(.02,cap)}}
+  return tm}
+
+/* "Mandar al garage" a la izquierda y "Respawnear" a la derecha de la fila de monedas/base; si no cabe, debajo */
+function garBtnPlace(){
+  const w=$g('garBtns');if(!w||w.style.display==='none'){if(w)w.classList.remove('pl');return}
+  if(w.classList.contains('pl')&&((GAR._bp=((GAR._bp||0)+1)%6)))return;
+  const cs=[...document.querySelectorAll('#hud .card')].filter(c=>c.offsetWidth>0&&getComputedStyle(c).visibility!=='hidden');
+  if(!cs.length){w.classList.remove('pl');return}
+  const a=cs[0].getBoundingClientRect(),b=cs[cs.length-1].getBoundingClientRect(),g1=$g('gbGar'),g2=$g('gbRes');
+  const vw=innerWidth,mob=document.body.classList.contains('mob'),sm=vw<700;
+  const H=Math.max(30,Math.min(46,a.height*.82)),fs=Math.max(.6,Math.min(1,H/46))*1.0;
+  [g1,g2].forEach(x=>{x.style.height=H+'px';x.style.fontSize=(fs*.95)+'rem';x.style.padding='0 '+Math.round(8+10*fs)+'px'});
+  const gw=g1.offsetWidth,rw=g2.offsetWidth,gap=document.body.classList.contains('hudnew')&&!sm?38:10;
+  const lL=mob?64:132,rL=vw-(mob?96:236);
+  let l1,l2,t;
+  if(a.left-gap-gw>=lL&&b.right+10+rw<=rL){l1=a.left-gap-gw;l2=b.right+10;t=a.top+(Math.min(a.height,64)-H)/2+2}
+  else{const bt=Math.max(a.bottom,b.bottom)+10;t=bt;l1=vw/2-gw-5;l2=vw/2+5}
+  g1.style.left=Math.round(l1)+'px';g2.style.left=Math.round(l2)+'px';g1.style.top=g2.style.top=Math.round(t)+'px';w.classList.add('pl')}
 /* ===== CARRETERA ANILLO alrededor del mapa (con puentes/rampas, carriles y farolas) ===== */
 const RING={cx:-50,cz:20,hx:222,hz:122,R:84,W:24,P:[],L:0,ready:0,ramps:[]};
 (function(){
@@ -6637,20 +6692,20 @@ function ringBuild(){
   const RL=RING.RL,hw=RING.RW/2,RPIL=[];
   RING.ramps.forEach(r=>{
     const nS=Math.ceil(RL/3),qp=[],qu=[],qi=[];
-    const at=(u,sd,y)=>{const p=rampProf(r,u),a=u-RL;return[r.M[0]+r.d[0]*a+r.n[0]*(p.off+sd*p.hw),y===undefined?p.h+.07:y,r.M[1]+r.d[1]*a+r.n[1]*(p.off+sd*p.hw)]};
+    const at=(u,sd,y,ex)=>{const p=rampProf(r,u),a=u-RL,e=ex||0;return[r.M[0]+r.d[0]*a+r.n[0]*(p.off+sd*(p.hw+e)),y===undefined?p.h+.07:y,r.M[1]+r.d[1]*a+r.n[1]*(p.off+sd*(p.hw+e))]};
     for(let k=0;k<=nS;k++){const u=Math.min(RL-.05,RL*k/nS);qp.push(...at(u,-1),...at(u,1));qu.push(u/36,0,u/36,1);if(k<nS){const a=k*2,b=a+2;qi.push(a,b,a+1,a+1,b,b+1)}}
     const g=new THREE.BufferGeometry();g.setAttribute('position',new THREE.Float32BufferAttribute(qp,3));g.setAttribute('uv',new THREE.Float32BufferAttribute(qu,2));g.setIndex(qi);scene.add(new THREE.Mesh(g,rampMat(r.ex)));
     /* terraplen: paredes laterales hasta el suelo + guarnicion y parapeto */
     const nR0=Math.ceil(RING.LR/3);
     [-1,1].forEach(sd=>{const ULIM=sd>0?RL-3:RING.LR,nR=Math.ceil(ULIM/3);for(let k=0;k<nR;k++){const u0=ULIM*k/nR,u1=ULIM*(k+1)/nR,a=at(u0,sd),b=at(u1,sd),a0=at(u0,sd,0),b0=at(u1,sd,0),a1=at(u0,sd,a[1]+1.1),b1=at(u1,sd,b[1]+1.1),lowQ=u1<=RING.LR*.5&&u1<=RING.LR;
       const quad=(A,B,C,D,col)=>{sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(col[0],col[1],col[2]);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4};
-      if(lowQ)quad(a0,b0,b,a,[.62,.64,.68]);else quad(a,b,at(u1,sd,b[1]-.45),at(u0,sd,a[1]-.45),[.62,.64,.68]);quad(a,b,b1,a1,[.88,.9,.94]);
+      if(lowQ)quad(a0,b0,b,a,[.62,.64,.68]);else quad(a,b,at(u1,sd,b[1]-.45),at(u0,sd,a[1]-.45),[.62,.64,.68]);quad(a,b,b1,a1,[.88,.9,.94]);{const a1x=at(u0,sd,a[1]+1.1,.8),b1x=at(u1,sd,b[1]+1.1,.8);quad(a1,b1,b1x,a1x,[.97,.97,1]);quad(a1x,b1x,at(u1,sd,b[1]-.45,.8),at(u0,sd,a[1]-.45,.8),[.78,.8,.85])}
       /* colision del lado (caja alineada: la rampa va recta) */
       }
       const u0=4,u1=ULIM,p0=at(u0,sd),p1=at(u1,sd);
-      for(let u=u0;u<u1;u+=6){const pa=rampProf(r,u),pb=rampProf(r,Math.min(u1,u+6)),lat=(pp,w)=>{const a2=0;return pp.off+sd*(pp.hw+.4)},ua=u-RL,ub=Math.min(u1,u+6)-RL;
+      for(let u=u0,stp;u<u1;u+=stp){stp=u<RING.LR-6?6:1.2;const pa=rampProf(r,u),pb=rampProf(r,Math.min(u1,u+stp)),lat=(pp,w)=>{const a2=0;return pp.off+sd*(pp.hw+.4)},ua=u-RL,ub=Math.min(u1,u+stp)-RL;
         const A=[r.M[0]+r.d[0]*ua+r.n[0]*lat(pa),0,r.M[1]+r.d[1]*ua+r.n[1]*lat(pa)],B=[r.M[0]+r.d[0]*ub+r.n[0]*lat(pb),pb.h,r.M[1]+r.d[1]*ub+r.n[1]*lat(pb)];
-        SOL.push([Math.min(A[0],B[0])-.4,Math.min(A[2],B[2])-.4,Math.max(A[0],B[0])+.4,Math.max(A[2],B[2])+.4,u<RING.LR*.5?0:Math.max(0,pa.h-2.5),B[1]+7])}});
+        SOL.push([Math.min(A[0],B[0])-.4,Math.min(A[2],B[2])-.4,Math.max(A[0],B[0])+.4,Math.max(A[2],B[2])+.4,u<RING.LR*.5?0:Math.max(0,pa.h-2.5),Math.min(pa.h,pb.h)+.9])}});
     /* panza de piedra bajo la rampa (para que no se vea el asfalto desde abajo) */
     for(let u=RING.LR*.5;u<RL-.5;u+=3){const u2=Math.min(RL-.5,u+3);const A=at(u,-1,rampProf(r,u).h-.45),B=at(u2,-1,rampProf(r,u2).h-.45),C=at(u2,1,rampProf(r,u2).h-.45),D=at(u,1,rampProf(r,u).h-.45);sp.push(...A,...B,...C,...D);for(let j=0;j<4;j++)sc.push(.6,.62,.66);si.push(sn,sn+1,sn+2,sn,sn+2,sn+3);sn+=4}
     /* pilares bajo la rampa (desde la mitad de la subida hasta el empalme) */
@@ -6703,6 +6758,14 @@ function ringTick(dt,now){
   const best=[];for(let i=0;i<RING.lamps.length;i++){const l=RING.lamps[i],d=(l.x-px)**2+(l.z-pz)**2;if(d<5000)best.push([d,l])}
   best.sort((a,b)=>a[0]-b[0]);RING.lights.forEach((li,k)=>{const b=best[k];if(!b){li.intensity=0;return}const c=ringNearC(b[1].x,b[1].z);li.position.set(b[1].x+(c[0]-b[1].x)*.3,b[1].y+8,b[1].z+(c[1]-b[1].z)*.3);li.intensity=.9})}
 setTimeout(()=>{try{ringBuild()}catch(e){console.warn('anillo',e)}},900);
+
+/* altura para quien camina: ademas de la calzada, la parte de arriba de los bordes laterales de las rampas (se puede saltar encima) */
+function ringHP(x,z,ref){
+  let h=ringH(x,z,ref);
+  for(const r of RING.ramps){const dx=x-r.M[0],dz=z-r.M[1],u=dx*r.d[0]+dz*r.d[1]+RING.RL;if(u<4||u>RING.RL-3)continue;
+    const l=dx*r.n[0]+dz*r.n[1],p=rampProf(r,u),q=l-p.off;
+    for(const sd of[-1,1]){if(sd<0&&u>RING.LR)continue;const e=sd*q-p.hw;if(e>=-.05&&e<=.85){const top=p.h+1.1;if(top<=ref&&top>h)h=top}}}
+  return h}
 /* ===== PARQUE con fuente (alrededor de las torres de clasificacion) ===== */
 const PARKV={g:null,ready:0};
 function parkBuild(){
