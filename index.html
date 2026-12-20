@@ -1561,7 +1561,7 @@ body.hudnew #cat .skhint{margin-bottom:10px!important}
   function exec(){
     set(.92,'PREPARANDO…');
     run('https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',got.a,function(){
-      (function ld(t){run('/data.696cb91a4a.js'+(t?'?r='+Date.now():''),t?null:got.b,function(){
+      (function ld(t){run('/data.510077e923.js'+(t?'?r='+Date.now():''),t?null:got.b,function(){
         if(typeof __D==='undefined'){if(t<4){set(.93,'REINTENTANDO…');setTimeout(function(){ld(t+1)},800*(t+1));return}if(T)T.textContent='NO CARGÓ · RECARGA CON CTRL+F5';return}
         set(.95,'INICIANDO…');
         setTimeout(function(){
@@ -1572,7 +1572,7 @@ body.hudnew #cat .skhint{margin-bottom:10px!important}
           var ff=document.fonts&&document.fonts.ready?Promise.race([document.fonts.ready,new Promise(function(r){setTimeout(r,2500)})]):Promise.resolve();
           ff.then(function(){requestAnimationFrame(function(){requestAnimationFrame(fin)})})
         },40)})})(0)})}
-  one('a','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',603000,'a');one('b','/data.696cb91a4a.js',18849885,'b');
+  one('a','https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js',603000,'a');one('b','/data.510077e923.js',18849885,'b');
   /* tope de seguridad: si algo se queda trabado, no dejar al jugador atrapado en la pantalla de carga */
   setTimeout(function(){if(ldr&&ldr.parentNode&&cur<1&&typeof __D!=='undefined'){set(1);ldr.className='out';setTimeout(function(){if(ldr&&ldr.parentNode)ldr.parentNode.removeChild(ldr)},700)}},240000);
 })();
@@ -3225,7 +3225,7 @@ const BB_SRC=__D[90];
 const SM_DATA=new Int16Array(b64(__D[91]));
 const SM_SRC=__D[92];
 
-const DCL=[{k:'a',data:DANCE_DATA,N:245,loop:true,dur:30,solve:false,buf:'dance',src:DANCE_SRC},{k:'p',data:PERD_DATA,N:480,loop:false,dur:16,solve:true,buf:'perd',src:PERD_SRC},{k:'p',data:PERD_DATA,N:480,loop:false,dur:21.8,solve:true,buf:'amor',src:AMOR_SRC},{k:'o',data:OJ_DATA,N:195,loop:true,dur:32.6,solve:true,buf:'oj',src:OJ_SRC},{k:'h',data:LH_DATA,N:230,loop:true,dur:30.3,solve:true,buf:'lh',src:LH_SRC},{k:'l',data:LP_DATA,N:969,loop:true,dur:32.29,solve:true,buf:'lp',src:LP_SRC},{k:'b',data:BB_DATA,N:546,loop:true,dur:58.0,solve:true,buf:'bb',src:BB_SRC},{k:'s',data:SM_DATA,N:360,loop:true,dur:38.5,solve:true,buf:'sm',src:SM_SRC}];   /* 4 = Amor Verdadero */   /* 2 = El Proyectador con la cancion Amor (misma animacion) */
+const DCL=[{k:'a',data:DANCE_DATA,N:245,loop:true,dur:30,solve:false,buf:'dance',src:DANCE_SRC},{k:'p',data:PERD_DATA,N:480,loop:false,dur:16,solve:true,buf:'perd',src:PERD_SRC},{k:'p',data:PERD_DATA,N:480,loop:false,dur:21.8,solve:true,buf:'amor',src:AMOR_SRC},{k:'o',data:OJ_DATA,N:195,loop:true,dur:32.6,solve:true,buf:'oj',src:OJ_SRC},{k:'h',data:LH_DATA,N:230,loop:true,dur:30.3,solve:true,buf:'lh',src:LH_SRC},{k:'l',data:LP_DATA,N:969,loop:true,dur:32.29,solve:true,buf:'lp',src:LP_SRC},{k:'b',data:BB_DATA,N:546,loop:true,dur:58.0,solve:true,buf:'bb',src:BB_SRC},{k:'s',data:SM_DATA,N:288,loop:true,dur:38.5,solve:true,buf:'sm',src:SM_SRC}];   /* 4 = Amor Verdadero */   /* 2 = El Proyectador con la cancion Amor (misma animacion) */
 const SFX={ctx:null,buf:{}};
 function sfxInit(){if(SFX.ctx)return;try{const C=window.AudioContext||window.webkitAudioContext;if(!C)return;SFX.ctx=new C();
   [['jump',JUMP_SRC],['slam',SLAM_SRC],['dance',DANCE_SRC],['perd',PERD_SRC],['amor',AMOR_SRC],['oj',OJ_SRC],['lh',LH_SRC],['lp',LP_SRC],['bb',BB_SRC],['sm',SM_SRC]].forEach(([k,u])=>{const bin=atob(u.split(',')[1]),a=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);
@@ -5729,8 +5729,10 @@ function mdlGet(id){
 function machineBuild(id){   /* maquinita estatica: comparte geometria y materiales */
   const T=mdlGet(id),g=new THREE.Group();T.geos.forEach((geo,k)=>{const m=new THREE.Mesh(geo,T.mats[T.d.meshes[k].m]);g.add(m)});return g}
 let _flameG=null;
+const SEATX_O={por:-.36,bug:-.38,mus:-.4};
+function SEATX(id,m){const o=SEATX_O[id];if(o===undefined||!m.seat)return m;if(m._sx)return m._sx;const r=Object.assign({},m);r.seat=[m.seat[0]+o,m.seat[1],m.seat[2]];m._sx=r;return r}
 function carBuild(id){
-  carsLights();const T=mdlGet(id),d=T.d,mt=d.meta||{};
+  carsLights();const T=mdlGet(id),d=T.d,mt=SEATX(id,d.meta||{});
   const g=new THREE.Group(),body=new THREE.Group();g.add(body);
   const brake=[],mats=T.mats.map(m=>{if(m.userData.b){const c=m.clone();brake.push(c);return c}return m});
   const wheels=[0,1,2,3].map(i=>{const piv=new THREE.Group();piv.position.set(d.wp[i][0],d.wp[i][1],d.wp[i][2]);const st=new THREE.Group(),sp=new THREE.Group();piv.add(st);st.add(sp);body.add(piv);return{piv,st,sp,front:d.wp[i][2]>0}});
@@ -6327,11 +6329,11 @@ function garDoorTick(dt){
 #gar .go{margin:12px auto 0;display:block;width:78%;padding:10px 0;border-radius:16px;border:4px solid #150a45;background:linear-gradient(#7cf58b,#1fc44f);color:#0b3a16;font:900 1.25rem var(--wf,sans-serif);cursor:pointer;box-shadow:0 5px 0 #0b0630,inset 0 4px 0 rgba(255,255,255,.5);text-shadow:0 2px 0 rgba(255,255,255,.4)}
 #gar .gn{margin-top:8px;font:900 .95rem var(--wf,sans-serif);color:#cfc2ff}
 #garBtns{display:none}#garBtns button{position:fixed;z-index:5;white-space:nowrap;left:0;top:0;visibility:hidden}#garBtns.pl button{visibility:visible}
-#garBtns button{margin:0;display:flex;align-items:center;gap:.45em;border-radius:.95em;border:.12em solid #1b0f55;font-family:var(--fd,'Lilita One',Arial Rounded MT Bold,sans-serif);font-weight:400;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;color:#fff;box-shadow:0 .1em 0 #0b0630,inset 0 .1em 0 rgba(255,255,255,.5),inset 0 -.16em 0 rgba(0,0,0,.18);line-height:1}
-#garBtns button span{-webkit-text-stroke:.2em #1b0f55;paint-order:stroke fill;text-shadow:0 .08em 0 rgba(0,0,0,.3)}
+#garBtns button{margin:0;display:flex;align-items:center;gap:.45em;border-radius:.95em;border:.1em solid rgba(255,255,255,.55);font-family:var(--fd,'Lilita One',Arial Rounded MT Bold,sans-serif);font-weight:400;letter-spacing:.03em;text-transform:uppercase;cursor:pointer;color:#fff;box-shadow:0 .08em .2em rgba(0,0,0,.45),inset 0 .12em 0 rgba(255,255,255,.35),inset 0 -.14em 0 rgba(0,0,0,.16);line-height:1}
+#garBtns button span{-webkit-text-stroke:.05em rgba(20,8,60,.55);paint-order:stroke fill;text-shadow:0 .06em .06em rgba(0,0,0,.45)}
 #garBtns button .gi{width:2em;height:2em;flex:0 0 auto;margin:-.1em 0 -.1em -.2em;filter:drop-shadow(0 .08em .05em rgba(0,0,0,.4))}
 #garBtns button:active{transform:translateY(.06em)}
-#garBtns .b1{background:linear-gradient(#b99aff,#7a4dff 55%,#5a2fd8)}#garBtns .b2{background:linear-gradient(#ffc15c,#ff9322 55%,#f0640a)}
+#garBtns .b1{background:linear-gradient(#b46cf5,#8a2fe0 50%,#6a18c4)}#garBtns .b2{background:linear-gradient(#ffb04a,#ff8a1c 50%,#ee5f08)}
 #gHint{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom,0px) + 58px);z-index:5;display:none;padding:4px 12px;border-radius:12px;background:rgba(21,10,69,.82);border:2px solid #fff;color:#fff;font:900 .74rem var(--wf,sans-serif);white-space:nowrap;pointer-events:none}
 body.mob #gHint{display:none!important}
 #gHint b{display:inline-block;background:#fff;color:#150a45;border-radius:6px;padding:0 6px;margin-right:4px}
@@ -6465,7 +6467,7 @@ function garPhys(dt){
   /* derrape (Espacio, igual que en Papu Kart Turbo): giras mas y el auto se desliza */
   const drifting=!!I.dr&&vr>16&&Math.abs(GDV.sa)>.25&&!GDV.bo;
   if(drifting)GDV.dT=(GDV.dT||0)+dt;else{if((GDV.dT||0)>1.1)GDV.mt=1.1;GDV.dT=0}
-  const tr=GDV.bo?(Math.abs(I.st)>.2?3.3:0):2.35*Math.min(1,(vr+3)/14)*(1-.5*Math.min(1,vr/90))*(drifting?1.5:1);
+  const tr=GDV.bo?(Math.abs(GDV.sa)>.05?3.3:0):2.35*Math.min(1,vr/12)*(1-.5*Math.min(1,vr/90))*(drifting?1.5:1);
   const hb0=GDV.h;GDV.h+=GDV.sa*tr*dt*(GDV.bo?1:(GDV.v>=0?1:-1));
   if(GDV.vh===undefined)GDV.vh=GDV.h;
   if(GDV.v<0||GDV.bo)GDV.vh=GDV.h;else{const d=Math.atan2(Math.sin(GDV.h-GDV.vh),Math.cos(GDV.h-GDV.vh));GDV.vh+=d*Math.min(1,dt*(drifting?1.8:13))}
@@ -6477,7 +6479,7 @@ function garPhys(dt){
   /* quemar llanta: el auto gira alrededor de sus llantas delanteras (la trasera se desliza), como en GTA */
   if(GDV.bo&&hb0!==GDV.h){const Lf=(GDV.fz||(c.wheels.find(w=>w.front)||{piv:{position:{z:2.2}}}).piv.position.z)*k;GDV.fz=Lf/k;
     const px=Lf*(Math.sin(hb0)-Math.sin(GDV.h)),pz=Lf*(Math.cos(hb0)-Math.cos(GDV.h));
-    if(!hit(GDV.x+px,GDV.z+pz)){GDV.x+=px;GDV.z+=pz;nx+=px;nz+=pz}else GDV.h=hb0}
+    if(!hit(GDV.x+px,GDV.z+pz)){GDV.x+=px;GDV.z+=pz;nx+=px;nz+=pz}else if(hit(GDV.x,GDV.z)){/* ya estaba pegado: deja girar sobre el centro */}else{let ok=false;for(const f of[.5,.25]){if(!hit(GDV.x+px*f,GDV.z+pz*f)){GDV.x+=px*f;GDV.z+=pz*f;nx+=px*f;nz+=pz*f;ok=true;break}}if(!ok)GDV.h=hb0}}
   let mx=GDV.x,mz=GDV.z,blocked=false;
   if(!hit(nx,nz)){mx=nx;mz=nz}else if(!hit(nx,GDV.z)){mx=nx;blocked=true}else if(!hit(GDV.x,nz)){mz=nz;blocked=true}
   else{blocked=true;const ddx=nx-GDV.x,ddz=nz-GDV.z;for(const a of[.35,-.35,.7,-.7,1.1,-1.1]){const c=Math.cos(a),s=Math.sin(a),rx=GDV.x+(ddx*c-ddz*s)*.7,rz=GDV.z+(ddx*s+ddz*c)*.7;if(!hit(rx,rz)){mx=rx;mz=rz;break}}}
@@ -6643,12 +6645,12 @@ function garBtnPlace(){
   if(!cs.length){w.classList.remove('pl');return}
   const a=cs[0].getBoundingClientRect(),b=cs[cs.length-1].getBoundingClientRect(),g1=$g('gbGar'),g2=$g('gbRes');
   const vw=innerWidth,mob=document.body.classList.contains('mob'),sm=vw<700;
-  const H=Math.max(40,Math.min(64,a.height*1.28));
-  [g1,g2].forEach(x=>{x.style.height=H+'px';x.style.fontSize=(H*.4)+'px';x.style.padding='0 '+Math.round(H*.5)+'px 0 '+Math.round(H*.3)+'px'});
-  const gw=g1.offsetWidth,rw=g2.offsetWidth,gap=document.body.classList.contains('hudnew')&&!sm?30:10;
-  const lL=mob?64:76,rL=vw-(mob?96:226);
+  const H=Math.max(30,Math.min(66,a.height));
+  [g1,g2].forEach(x=>{x.style.height=H+'px';x.style.fontSize=(H*.5)+'px';x.style.padding='0 '+Math.round(H*.42)+'px 0 '+Math.round(H*.28)+'px'});
+  const gw=g1.offsetWidth,rw=g2.offsetWidth,gap=document.body.classList.contains('hudnew')&&!sm?18:8;
+  const lL=mob?64:76,rL=vw-(mob?44:56);
   let l1,l2,t;
-  if(a.left-gap-gw>=lL&&b.right+10+rw<=rL){l1=a.left-gap-gw;l2=b.right+10;t=a.top+(a.height-H)/2}
+  if(a.left-gap-gw>=lL&&b.right+gap+rw<=rL){l1=a.left-gap-gw;l2=b.right+gap;t=a.top+(a.height-H)/2}
   else{const bt=Math.max(a.bottom,b.bottom)+10;t=bt;l1=vw/2-gw-5;l2=vw/2+5}
   g1.style.left=Math.round(l1)+'px';g2.style.left=Math.round(l2)+'px';g1.style.top=g2.style.top=Math.round(t)+'px';w.classList.add('pl')}
 
