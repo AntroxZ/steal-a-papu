@@ -9007,9 +9007,29 @@ function casLamps(cx,cz){
   }
 }
 
+
+/* botellas flotando: se agrupan (por geometria conectada) y cada una se baja/sube hasta apoyarse en la tabla del estante que tiene debajo */
+function casShelfSnap(T){
+  const LV=[.33,1.62,2.92],G=[];
+  T.geos.forEach((geo,gi)=>{const p=geo.attributes.position,ix=geo.index.array,n=p.count,par=new Int32Array(n);for(let i=0;i<n;i++)par[i]=i;
+    const fd=i=>{while(par[i]!==i){par[i]=par[par[i]];i=par[i]}return i};
+    for(let t=0;t<ix.length;t+=3){const a=fd(ix[t]),b=fd(ix[t+1]),c=fd(ix[t+2]);par[b]=a;par[c]=a}
+    const M=new Map();for(let i=0;i<n;i++){const r=fd(i);let o=M.get(r);if(!o){o={gi,v:[],x0:1e9,x1:-1e9,y0:1e9,y1:-1e9,z0:1e9,z1:-1e9};M.set(r,o)}
+      const x=p.getX(i),y=p.getY(i),z=p.getZ(i);o.v.push(i);o.x0=Math.min(o.x0,x);o.x1=Math.max(o.x1,x);o.y0=Math.min(o.y0,y);o.y1=Math.max(o.y1,y);o.z0=Math.min(o.z0,z);o.z1=Math.max(o.z1,z)}
+    M.forEach(o=>{if(gi===0||(o.x1-o.x0)>1.6||(o.y1-o.y0)>2.2)return;G.push(o)})});   /* gi 0 = madera del mueble */
+  /* une partes de la misma botella (vidrio + etiqueta + tapa) que se solapan en planta */
+  const R=G.map((_,i)=>i),fr=i=>{while(R[i]!==i){R[i]=R[R[i]];i=R[i]}return i},e=.04;
+  for(let i=0;i<G.length;i++)for(let j=i+1;j<G.length;j++){const a=G[i],b=G[j];
+    if(a.x0<b.x1+e&&b.x0<a.x1+e&&a.z0<b.z1+e&&b.z0<a.z1+e&&a.y0<b.y1+.15&&b.y0<a.y1+.15)R[fr(j)]=fr(i)}
+  const C=new Map();G.forEach((o,i)=>{const r=fr(i);let c=C.get(r);if(!c){c={y0:1e9,p:[]};C.set(r,c)}c.y0=Math.min(c.y0,o.y0);c.p.push(o)});
+  C.forEach(c=>{let lev=null;for(const L of LV)if(L<=c.y0+.2)lev=L;if(lev===null)return;const d=c.y0-lev;if(Math.abs(d)<.03||d<-.2||d>1.3)return;
+    c.p.forEach(o=>{const p=T.geos[o.gi].attributes.position;o.v.forEach(i=>p.setY(i,p.getY(i)-d));p.needsUpdate=true})});
+  T.geos.forEach(g=>{g.computeBoundingSphere&&g.computeBoundingSphere()})
+}
 function casShelf(G,sx,zc){
   zc=zc||0;
   const T=mdlGet('shelf'),d=T.d,XC=.15,XH=2.65,n=7,gap=5.3;   /* el modelo trae botellas sueltas fuera del mueble: se quitan (flotaban); los muebles quedan pegados */
+  if(!T._sf){T._sf=1;try{casShelfSnap(T)}catch(e){console.warn('snap',e)}}
   const geos=T.geos.map(geo=>{const p=geo.attributes.position,ix=geo.index.array,k=[];
     for(let t=0;t<ix.length;t+=3){const cx=(p.getX(ix[t])+p.getX(ix[t+1])+p.getX(ix[t+2]))/3;if(Math.abs(cx-XC)<=XH)k.push(ix[t],ix[t+1],ix[t+2])}
     const g=new THREE.BufferGeometry();g.setAttribute('position',p);g.setAttribute('normal',geo.attributes.normal);g.setAttribute('uv',geo.attributes.uv);g.setIndex(new THREE.BufferAttribute(new Uint16Array(k),1));g.userData.keep=1;return g});
