@@ -4824,13 +4824,14 @@ function obNewP(i,skin,name,isMe){
   a.ns.scale.multiplyScalar(isMe?.001:.75);a.ns.position.y=4.9;
   OB.sc.G.add(a.g);
   const sh=new THREE.Mesh(new THREE.CircleGeometry(.62,16),new THREE.MeshBasicMaterial({color:0,transparent:true,opacity:.35,depthWrite:false}));sh.rotation.x=-Math.PI/2;OB.sc.G.add(sh);OB.sc.disp.push(sh.geometry,sh.material);
-  return{i,a,sh,name,skin,isMe,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,gr:true,st:'run',stT:0,inv:0,cd:0,cp:0,fin:0,q:0,out:0,jumps:0,plat:null,pTop:0,heldBy:null,gt:null,hT:0,stg:0,respT:0,spd:OB_RUN,
+  return{i,sl:i,a,sh,name,skin,isMe,x:0,y:0,z:0,vx:0,vy:0,vz:0,yaw:0,gr:true,st:'run',stT:0,inv:0,cd:0,cp:0,fin:0,q:0,out:0,jumps:0,plat:null,pTop:0,heldBy:null,gt:null,hT:0,stg:0,respT:0,spd:OB_RUN,
     ai:{nav:0,lat:(Math.random()-.5)*3,skill:.8+Math.random()*.2,mist:0,stuck:0,lx:0,lz:0,wait:0,dodge:0,jt:0},rank:0,prog:0,dead:0,coy:0,dT:0,blink:0}}
 function obPlace(p,x,y,z,yaw){p.x=x;p.y=y;p.z=z;p.vx=p.vy=p.vz=0;p.yaw=yaw==null?0:yaw;p.gr=true;p.st='run';p.stT=0;p.heldBy=null;p.gt=null;p.jumps=0;p.plat=null}
 function obRelease(p,throwIt){
   const t=p.gt;if(!t)return;p.gt=null;if(p.st==='grab')p.st='run';p.cd=.9;
   if(t.heldBy===p){t.heldBy=null;t.cd=Math.max(t.cd,.5);t.st='stun';t.stT=.45;t.gr=false;const fx=Math.sin(p.yaw),fz=Math.cos(p.yaw);
-    if(throwIt){t.vx=fx*10+p.vx*.5;t.vz=fz*10+p.vz*.5;t.vy=5.5}else{t.vx=fx*3;t.vz=fz*3;t.vy=2.5}}}
+    if(throwIt){t.vx=fx*10+p.vx*.5;t.vz=fz*10+p.vz*.5;t.vy=5.5}else{t.vx=fx*3;t.vz=fz*3;t.vy=2.5}
+    if(OB.mp&&obRemote(t))obSend({k:'th',to:t.sl,by:p.sl,v:[t.vx,t.vy,t.vz]})}}
 function obHit(p,dx,dz,f,stun,up){
   if(p.inv>0||p.out||p.respT>0||p.st==='fin')return false;
   if(p.heldBy){const g=p.heldBy;obRelease(g,false)}if(p.gt)obRelease(p,false);
@@ -4876,7 +4877,7 @@ function obStep(p,dt,inp){
   if(inp.grab&&ctrl&&p.st==='run'&&p.cd<=0&&!p.gt&&L.grab!==false){
     let b=null,bd=2.3;for(let i=0;i<OB.P.length;i++){const o=OB.P[i];if(o===p||o.out||o.respT>0||o.st==='held'||o.st==='fin'||o.inv>0&&!o.isMe&&0)continue;
       const dx=o.x-p.x,dz=o.z-p.z,d=Math.hypot(dx,dz);if(d>bd||Math.abs(o.y-p.y)>1.4)continue;if(d>1.1&&(dx*sf+dz*cf)/d<.35)continue;b=o;bd=d}
-    if(b){p.gt=b;p.st='grab';b.heldBy=p;b.st='held';b.hT=0;b.stg=0;if(b.gt)obRelease(b,false);p.grT=0;p.yaw=Math.atan2(b.x-p.x,b.z-p.z)}}
+    if(b){p.gt=b;p.st='grab';b.heldBy=p;b.st='held';b.hT=0;b.stg=0;b.gbT=OB.t;if(b.gt)obRelease(b,false);p.grT=0;p.yaw=Math.atan2(b.x-p.x,b.z-p.z);if(OB.mp&&obRemote(b))obSend({k:'gb',to:b.sl,by:p.sl})}}
   if(p.st==='grab'){p.grT+=dt;if(!inp.grab||p.grT>3.4||!p.gt)obRelease(p,true)}
   /* movimiento horizontal */
   const sp=(p.st==='grab'?p.spd*.5:p.spd);
@@ -4911,7 +4912,7 @@ function obStep(p,dt,inp){
   /* choque entre personajes */
   for(let i=0;i<OB.P.length;i++){const o=OB.P[i];if(o===p||o.out||o.respT>0||o.st==='held'||p.st==='held'||p.heldBy===o||o.heldBy===p)continue;
     const dx=o.x-p.x,dz=o.z-p.z,d=Math.hypot(dx,dz);if(d<1.05&&Math.abs(o.y-p.y)<1.5){const k=d>1e-4?(1.05-d)/d*.5:.3;if(p.i<o.i||1){o.x+=dx*k;o.z+=dz*k;p.x-=dx*k;p.z-=dz*k}
-      if(p.st==='dive'&&(p.isMe||OB.rd===2)&&o.st==='run'&&o.inv<=0&&p.cd2!==OB.t){obHit(o,dx||.1,dz,7,.7,3.5);p.cd2=OB.t}}}
+      if(p.st==='dive'&&(p.isMe||OB.rd===2)&&o.st==='run'&&o.inv<=0&&p.cd2!==OB.t){obHit(o,dx||.1,dz,7,.7,3.5);p.cd2=OB.t;if(OB.mp&&obRemote(o))obSend({k:'hit',to:o.sl,dx:dx||.1,dz:dz})}}}
   /* zona de caida */
   if(p.y<L.minY&&!p.gr){obFall(p);return}
   obHazards(p,dt);
@@ -5004,7 +5005,7 @@ function obDecor(){
 /* ---------- el nivel ---------- */
 function obBuildLevel(){
   const L=OB.L={plats:[],sol:[],cir:[],haz:[],cps:[],nav:[],deco:[],tiles:[],doors:[],minY:-26,finishZ:514,fx:[]};
-  const P=OB_COL,R=obRng((Math.random()*1e9)|0);
+  const P=OB_COL,R=obRng(OB.seed!=null?OB.seed:(Math.random()*1e9)|0);
   /* salida */
   const st=obBox(0,-4,48,22,0,P.pur);
   {const m=obMesh(new THREE.PlaneGeometry(46,20),new THREE.MeshBasicMaterial({color:0xb99bff,transparent:true,opacity:.35,depthWrite:false}),0,.02,-4);m.rotation.x=-Math.PI/2;obAdd(m)}
@@ -5196,7 +5197,7 @@ function obHazards(p,dt){
   if(OB.rd===1)for(let i=p.cp+1;i<L.cps.length;i++){const c=L.cps[i];if(p.z>=c.z-1&&p.gr&&Math.abs(p.y-c.y)<1.6){p.cp=i;if(p.isMe&&!c.on){c.on=true;obCpOn(c);obMsg('¡Punto de control!','',900,'#8cf0ff')}else c.on=true}}}
 function obCpOn(c){
   c.g.traverse(o=>{if(o.material&&o.material.color&&!o.material.map)o.material.color.setHex(0x2fe06a)});c.pad.traverse(o=>{if(o.material&&o.material.color)o.material.color.setHex(0x4dff8a)});obFx(c.x,c.y+3,c.z,'#6aff9a',22)}
-function obFinishP(p){
+function obFinishP0(p){
   const L=OB.L;if(OB.qn>=4)return;p.fin=++OB.fn;p.q=1;OB.qn++;p.finT=OB.t-OB.t0;p.inv=0;
   obFx(p.x,p.y+2,p.z,'#ffe14a',30);
   if(p.isMe){obMsg('¡CLASIFICADO!',(p.fin)+'º lugar · '+p.finT.toFixed(1)+' s',2600,'#7dff7a');obFlash(.5,'#fff');OB.shk=.3}
@@ -5408,9 +5409,10 @@ function obCd(t){const e=document.getElementById('obCd');if(!e)return;if(typeof 
 function obPanel(html,cls){const e=obEl('obP',html==null?null:'<div class="box'+(cls?' '+cls:'')+'">'+html+'</div>');e.style.display=html==null?'none':'flex';return e}
 /* ---------- entrada / salida ---------- */
 function obEnter(pad){
-  if(OB.on||OB.loading||BRW.on||BRW.loading||FN.on||FN.loading||RC.on||RC.loading||RC.lobby)return;
+  if(OB.on||OB.loading||BRW.on||BRW.loading||FN.on||FN.loading||RC.on||RC.loading||RC.lobby||OB.lobby)return;
   if(held){toast('Suelta tu Papu antes de jugar');return}
   if(mode!=='ground'&&mode!=='land')return;
+  {const solo=OB.soloOnce;OB.soloOnce=0;let others=0;try{others=NET.on?arcState().out[pad].p.length:0}catch(e){}if(others>0&&!OB.mp&&!solo){obLobby(pad);return}}
   OB.loading=1;toast('Cargando Papu Obby…');
   setTimeout(()=>{try{obOpen(pad)}catch(e){console.warn('obby',e);OB.loading=0;try{obExit(true)}catch(_){OB.on=0}toast('No se pudo iniciar Papu Obby')}},30)}
 function obOpen(pad){
@@ -5425,7 +5427,7 @@ function obOpen(pad){
   scene.children.forEach(o=>{if(o.isLight&&o.visible){o.visible=false;X.hid.push(o)}});
   scene.fog.color.setHex(0xcfeaff);scene.fog.near=140;scene.fog.far=620;cam.far=900;cam.near=.2;cam.fov=62;cam.updateProjectionMatrix();
   G.add(new THREE.AmbientLight(0xffffff,.82));const dl=new THREE.DirectionalLight(0xfff4de,.85);dl.position.set(-30,60,25);G.add(dl);G.add(new THREE.HemisphereLight(0xcfe4ff,0x8a7a6a,.3));
-  rotHint();obMenu()}
+  rotHint();if(OB.mp){OB.mpRdy=0;obStart()}else obMenu()}
 function obClearLevel(){
   const X=OB.sc;if(!X)return;if(X.LG){X.G.remove(X.LG);(OB.ld||[]).forEach(d=>{try{d.dispose()}catch(e){}})}
   X.LG=new THREE.Group();X.G.add(X.LG);OB.ld=[];OB.ps=null;obFxInit()}
@@ -5435,6 +5437,7 @@ function obClear(){
   scene.remove(X.G);if(WLDH.on)worldHide(false);X.hid.forEach(o=>o.visible=true);OB.sc=null;OB.ld=null;OB.L=null;OB.P=[]}
 function obExit(silent){
   if(!OB.on&&!OB.loading)return;
+  try{obMpLeave()}catch(e){}
   const p=document.getElementById('obP');if(p)p.style.display='none';
   document.body.classList.remove('rcOn','obOn','obMob');
   try{obClear()}catch(e){console.warn(e)}
@@ -5551,15 +5554,16 @@ function obStart(){
   scene.fog.near=170;scene.fog.far=650;
   obBuildLevel();obFxInit();
   OB.pod=null;OB.zm=1;OB.spec=0;OB.spt=null;obMakePlayers();   /* jugadores nuevos: nada de estado viejo (podio, eliminado, baile...) */
-  const lanes=[-14,-10,-6,-2,2,6,10,14].sort(()=>Math.random()-.5);
+  const lanes=[-14,-10,-6,-2,2,6,10,14];{const rr=OB.mp?obRng((OB.seed|0)+7):Math.random;for(let k=7;k>0;k--){const j=(rr()*(k+1))|0;[lanes[k],lanes[j]]=[lanes[j],lanes[k]]}}
   OB.P.forEach((p,i)=>{p.fin=0;p.q=0;p.out=0;p.cp=0;p.respT=0;p.inv=0;p.cd=0;p.blink=0;p.stg=0;p.hitFx=0;p.a.g.visible=true;p.sh.visible=true;p.a.mode='ground';p.a.fg.rotation.x=0;
-    obPlace(p,lanes[i],0,-6-((i*7)%3)*.6,0);p.ai.nav=0;p.ai.dx=null;p.ai.lx=p.x;p.ai.lz=p.z;p.ai.stuck=0;p.ai.wait=0;p.spd=p.isMe?OB_RUN:OB_RUN*(.84+Math.random()*.14);p.ai.skill=.8+Math.random()*.2});
+    obPlace(p,lanes[p.sl],0,-6-((p.sl*7)%3)*.6,0);p.ai.nav=0;p.ai.dx=null;p.ai.lx=p.x;p.ai.lz=p.z;p.ai.stuck=0;p.ai.wait=0;p.spd=p.isMe?OB_RUN:OB_RUN*(.84+Math.random()*.14);p.ai.skill=.8+Math.random()*.2});
   const me=OB.P[0];OB.cy=0;OB.cp=.4;OB.ty=me.y;OB.camDrag=0;
-  OB.st='intro';OB.stT=0;obHudShow(true);obHud(true);
+  OB.st=OB.mp?'wait':'intro';OB.stT=0;obHudShow(true);obHud(true);if(OB.mp)obMpReady();
   obMsg('¡Llega a la meta!','Solo los 4 primeros clasifican',2600,'#ffe14a');
   OB.cdN=4}
 function obMakePlayers(){
   if(OB.P)OB.P.forEach(p=>{try{OB.sc.G.remove(p.a.g);OB.sc.G.remove(p.sh)}catch(e){}});
+  if(OB.mp){obMakePlayersMP();return}
   OB.P=[];const sk=[0,1,2,3,4,5,6,7,8,9,10].filter(s=>s!==(curSkin|0)).sort(()=>Math.random()-.5),nm=OB_BOTN.slice().sort(()=>Math.random()-.5);
   OB.P.push(obNewP(0,(curSkin|0)===11?0:(curSkin|0),userName||'Tú',true));
   for(let i=1;i<=OB_BOTS;i++)OB.P.push(obNewP(i,sk[i-1],nm[i-1],false))}
@@ -5576,12 +5580,15 @@ function obSim(h){
   OB.t+=h;obWorld(h);
   const run=OB.st==='run'||OB.st==='end1'||OB.st==='r2run';
   for(let i=0;i<OB.P.length;i++){const p=OB.P[i];let inp;
+    if(OB.mp&&obRemote(p)){obPup(p,h);continue}
     if(!run&&OB.st!=='r2win'&&OB.st!=='end2'){inp={mx:0,mz:0,jump:0,grab:0};if(p.isMe){OB.jp=0}}
     else if(p.isMe&&!OB.spec){inp=obInput(p)}else{inp=obAI(p,h)}
     if(p.isMe&&p.out)inp={mx:0,mz:0,jump:0,grab:0};
     obStep(p,h,inp)}
+  if(OB.mp)obMpTick(h);
   if(OB.rd===2)obR2Tick(h);else obR1Tick(h)}
 function obR1Tick(h){
+  if(OB.mp&&!obHost())return;
   if(OB.st==='run'||OB.st==='end1'){
     if(OB.endT&&OB.t>=OB.endT&&OB.st!=='res1')obEndR1();
     else if(OB.t-OB.t0>=OB.lim)obEndR1()}}
@@ -5593,7 +5600,7 @@ function obEndR1(){
   OB.st='res1';obRanks();OB.resT=0;OB.resPh=0;
   /* si no llegaron 4, clasifican los mas avanzados */
   let q=OB.P.filter(p=>p.q).length;OB.order.forEach(p=>{if(q<4&&!p.q){p.q=1;p.fin=++OB.fn;q++}});
-  obRanks();const me=OB.P[0];OB.keys={};OB.gh=0;obDanceStop();try{closeWheel()}catch(e){}
+  obRanks();if(OB.mp&&obHost())obSend({k:'e1',q:OB.order.filter(p=>p.q).map(p=>[p.sl,p.fin,+(p.finT||0).toFixed(2)])});const me=OB.P[0];OB.keys={};OB.gh=0;obDanceStop();try{closeWheel()}catch(e){}
   obHud(true);obMsg('');
   const lst=OB.order.map((p,i)=>'<div class="cd'+(p.q?' q':' x')+(p.isMe?' me':'')+'" id="obCd'+p.i+'" style="transition-delay:'+(i*.07)+'s"><div class="rk">'+(i+1)+'</div><div class="av" style="background:'+OB_AVC[(p.skin|0)%OB_AVC.length]+'">'+(obSkinPic(p.skin|0)?'<img src="'+obSkinPic(p.skin|0)+'">':obEsc2((p.name||'?').charAt(0).toUpperCase()))+'</div><div class="nm">'+obEsc2(p.name)+'</div><div class="tm">'+(p.q?(p.finT?p.finT.toFixed(1)+' s':'¡Pasó!'):'Eliminado')+'</div></div>').join('');
   const r=obEl('obRes','<div class="rh">'+(me.q?'¡CLASIFICASTE!':'RESULTADOS DE LA RONDA 1')+'</div><div class="rgd">'+lst+'</div>');r.classList.remove('on');void r.offsetWidth;r.classList.add('on');
@@ -5611,7 +5618,7 @@ function obResTick(dt){
   if(OB.resPh===2&&me.q){OB.celT+=dt;if(OB.celT>3.2&&OB.st==='res1'){OB.resPh=3;obStartR2()}}}
 function obResPanel(){
   obPanel('<h1>✖ ELIMINADO</h1><p>Solo los 4 primeros pasaban a la final.</p><button class="b g" id="obB1">Ver la final</button><button class="b bl" id="obB3">Reintentar</button><button class="b x" id="obB2">Salir</button>');
-  $('obB1').onclick=()=>{OB.spec=1;obStartR2()};$('obB3').onclick=()=>obStart();$('obB2').onclick=()=>obExit()}
+  $('obB1').onclick=()=>{OB.spec=1;obStartR2()};$('obB3').onclick=()=>{if(OB.mp){obExit();toast('Vuelve a entrar al círculo para otra partida');return}obStart()};$('obB2').onclick=()=>obExit()}
 /* foto de la skin (la misma de la tienda) */
 function obSkinPic(k){OB.pics=OB.pics||{};if(OB.pics[k]!=null)return OB.pics[k];let u='';try{initThumbs();const o=thS[k];if(o&&thR){o.m.rotation.y=0;thR.render(o.sc,o.cm);const c=document.createElement('canvas');c.width=180;c.height=230;c.getContext('2d').drawImage(thR.domElement,0,0,180,230);u=c.toDataURL('image/png')}}catch(e){}OB.pics[k]=u;return u}
 function obEsc2(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -5747,7 +5754,7 @@ function obStartR2(){
   clearTimeout(OB.auto);obPanel(null);obClearLevel();OB.rd=2;OB.t=0;OB.t0=0;OB.elim=[];OB.shk=0;scene.fog.near=200;scene.fog.far=700;
   obBuildArena();obFxInit();
   const f=OB.P.filter(p=>p.q);let k=0;
-  OB.P.forEach(p=>{p.a.fg.rotation.x=0;p.pit=0;
+  OB.P.slice().sort((a,b)=>a.sl-b.sl).forEach(p=>{p.a.fg.rotation.x=0;p.pit=0;
     if(!p.q){p.out=1;p.a.g.visible=false;p.sh.visible=false;return}
     p.out=0;p.respT=0;p.inv=0;p.cd=0;p.blink=0;p.stg=0;p.hitFx=0;p.a.g.visible=true;p.sh.visible=true;p.a.mode='ground';p.spd=p.isMe?OB_RUN:OB_RUN*(.9+Math.random()*.1);
     const an=k*Math.PI/2+Math.PI/4+.3,r=9.4;obPlace(p,Math.cos(an)*r,0,Math.sin(an)*r,Math.atan2(-Math.cos(an),-Math.sin(an)));k++;
@@ -5760,19 +5767,22 @@ function obR2Go(){obMsg('¡Último en pie gana!','',1800,'#ffe14a')}
 function obR2Tick(h){
   const A=OB.A,L=OB.L;if(OB.st==='r2run'){
     const T=OB.t-OB.t0;A.nextT-=h;
-    if(A.nextT<=0){const c=A.secs.filter(q=>q.sec.st===0);
-      if(c.length){const outer=c.filter(q=>q.ring===1);const pool=(outer.length&&Math.random()<.62)?outer:c;const q=pool[(Math.random()*pool.length)|0];q.sec.st=1;q.sec.t=0;
-        if(T>30&&c.length>3&&Math.random()<.5){const q2=c[(Math.random()*c.length)|0];if(q2.sec.st===0){q2.sec.st=1;q2.sec.t=0}}}
+    if(A.nextT<=0&&OB.mp&&!obHost())A.nextT=9;
+    else if(A.nextT<=0){const c=A.secs.filter(q=>q.sec.st===0);let _q1=-1,_q2=-1;
+      if(c.length){const outer=c.filter(q=>q.ring===1);const pool=(outer.length&&Math.random()<.62)?outer:c;const q=pool[(Math.random()*pool.length)|0];q.sec.st=1;q.sec.t=0;_q1=A.secs.indexOf(q);
+        if(T>30&&c.length>3&&Math.random()<.5){const q2=c[(Math.random()*c.length)|0];if(q2.sec.st===0){q2.sec.st=1;q2.sec.t=0;_q2=A.secs.indexOf(q2)}}}
+      if(OB.mp&&_q1>=0)obSend({k:'sc',a:_q1,b:_q2});
       A.nextT=Math.max(1.1,3.6-T*.03)}
-    if((T>80||!A.secs.some(q=>q.sec.st===0))&&A.hub.sec.st===0){A.hub.sec.st=1;A.hub.sec.t=0;obMsg('¡El centro se cae!','',1500,'#ff6a6a')}
+    if((T>80||!A.secs.some(q=>q.sec.st===0))&&A.hub.sec.st===0&&!(OB.mp&&!obHost())){A.hub.sec.st=1;A.hub.sec.t=0;obMsg('¡El centro se cae!','',1500,'#ff6a6a');if(OB.mp)obSend({k:'hub'})}
     /* canones */
     A.cann.forEach(c=>{c.t-=h;
       if(c.warn>0){c.warn-=h;c.rot.rotation.y+=h*18;const tg=c.tg;if(tg){const dx=tg.x-c.x,dz=tg.z-c.z,d=Math.hypot(dx,dz)||1,k=1-Math.max(0,c.warn)/.9;c.ld.visible=true;c.ld.position.set(c.x+dx/d*(1.5-k*.3)+Math.sin(T*60)*.04*k,2.3,c.z+dz/d*(1.5-k*.3));c.ld.scale.setScalar(.2+.8*k);c.sh.rotation.y=Math.atan2(-dx,-dz);c.sg.position.set(c.x-dx/d*.35*Math.max(0,1-Math.abs(c.warn)/.2)*(c.warn<.2?1:0),0,c.z-dz/d*.35*(c.warn<.2?1:0))}
         if(c.warn<=0){c.ld.visible=false;c.sg.position.set(c.x,0,c.z);const q=L.proj.find(z=>!z.on);if(q&&c.tg){const dx=c.tg.x-c.x,dz=c.tg.z-c.z,d=Math.hypot(dx,dz)||1;q.on=true;q.m.visible=true;q.x=c.x+dx/d*1.5;q.z=c.z+dz/d*1.5;q.y=2.3;q.vx=dx/d*15;q.vz=dz/d*15;q.life=3.6;q.m.material.color.setHex(c.col);obFx(q.x,2.3,q.z,'#cfcfd8',12);obFx(q.x,2.3,q.z,'#ff9a30',12)}c.tg=null}}
-      else if(c.t<=0){const al=OB.P.filter(p=>!p.out);if(al.length){c.tg=al[(Math.random()*al.length)|0];c.warn=.9;c.t=Math.max(2.2,4.2-T*.02)+Math.random()*1.2;c.sh.rotation.y=Math.atan2(-(c.tg.x-c.x),-(c.tg.z-c.z))}else c.t=2}
+      else if(c.t<=0&&OB.mp&&!obHost()){c.t=9}
+      else if(c.t<=0){const al=OB.P.filter(p=>!p.out);if(al.length){c.tg=al[(Math.random()*al.length)|0];if(OB.mp)obSend({k:'cn',c:A.cann.indexOf(c),sl:c.tg.sl});c.warn=.9;c.t=Math.max(2.2,4.2-T*.02)+Math.random()*1.2;c.sh.rotation.y=Math.atan2(-(c.tg.x-c.x),-(c.tg.z-c.z))}else c.t=2}
       else c.rot.rotation.y+=h*3});
     const alive=OB.P.filter(p=>!p.out);
-    if(alive.length<=1&&OB.st==='r2run')obEndR2(alive[0]||OB.elim[OB.elim.length-1])}
+    if(alive.length<=1&&OB.st==='r2run'&&!(OB.mp&&!obHost())){const w=alive[0]||OB.elim[OB.elim.length-1];if(OB.mp)obSend({k:'e2',w:w?w.sl:-1,el:OB.elim.map(p=>p.sl)});obEndR2(w)}}
 }
 function obEndR2(w){
   OB.st='r2win';OB.win=w;OB.spt=w;OB.wT=0;const me=OB.P[0];
@@ -5859,7 +5869,7 @@ function obControls(back){
 function obEndPanel(w){
   ctlCss();
   const e=obPanel('<img class="cimg" alt="Fin de la final" draggable="false" src="'+CTL_IMG.end+'"><button class="cb" id="obB1" aria-label="Jugar de nuevo" style="left:11.3%;top:50.5%;width:77.6%;height:17.5%"></button><button class="cb" id="obB2" aria-label="Salir" style="left:11.3%;top:71%;width:77.6%;height:18%"></button>','ci ei');
-  e.classList.add('pd');$('obB1').onclick=()=>obStart();$('obB2').onclick=()=>obExit()}
+  e.classList.add('pd');$('obB1').onclick=()=>{if(OB.mp){obExit();toast('Vuelve a entrar al círculo para otra partida');return}obStart()};$('obB2').onclick=()=>obExit()}
 /* ---------- Papu-Tazos: controles ---------- */
 const BRW_CTL=[['left','Izquierda','Moverte a la izquierda'],['right','Derecha','Moverte a la derecha'],['jump','Saltar','Doble salto en el aire'],['punch','Pegar','Golpe rápido'],['up','Arriba','Con golpe: ataque hacia arriba'],['down','Abajo','Con golpe: ataque bajo · atravesar plataforma'],['guard','Escudo','Mantén; con poder lleno: rayo'],['grab','Agarrar','Agarra · Fatality'],['smash','Golpe fuerte','Mantén ~1.5 s: más carga, más daño'],['x','—','']];
 function brwCfgOpen(){
@@ -5938,6 +5948,114 @@ function obPodium(w){
   OB.P.forEach(o=>{if(!order.includes(o)){o.a.g.visible=false;o.sh.visible=false;o.pod=1;o.out=1}});
   obHudShow(false);obMsg(order[0]&&order[0].isMe?'¡¡CAMPEÓN!!':'🏆 PODIO','',0,'#ffe14a');setTimeout(()=>obMsg(''),2600);
   setTimeout(()=>{if(!OB.on||OB.st!=='podium')return;obEndPanel(w)},5200)}
+
+/* ===== PAPU OBBY MULTIJUGADOR: a solas = bots; con 2+ personas en el circulo = partida compartida (el anfitrion simula a los bots) ===== */
+const OBS_ST=['run','stun','lie','get','dive','slide','grab','held','fin'];
+function obMe(){return{pid:NET.pid,name:String(userName||'Jugador').slice(0,14),skin:(curSkin|0)===11?0:(curSkin|0)}}
+function obSend(m){if(!NET.on||!OB.mp)return;m.t='ob';m.s=OB.mp.sid;try{emit(m)}catch(e){}}
+function obAlive(){const mp=OB.mp;return mp?mp.list.filter(h=>h.pid===NET.pid||(NET.players[h.pid]&&!mp.gone[h.pid])):[]}
+function obHost(){if(!OB.mp)return true;const a=obAlive().map(h=>h.pid).sort((x,y)=>x-y);return !a.length||a[0]===NET.pid}
+function obRemote(p){return !!OB.mp&&!p.isMe&&(!!p.pup||(!!p.bot&&!obHost()))}
+function obBySl(sl){return OB.P?OB.P.find(p=>p.sl===sl):null}
+function obFinishP(p){
+  if(!OB.mp||OB.qApply)return obFinishP0(p);
+  if(OB.qn>=4||p.q)return;
+  if(!obHost()){if(p.isMe&&!p.finSent){p.finSent=1;obSend({k:'fin',sl:p.sl})}return}
+  if(obRemote(p))return;                      /* el anfitrion solo cierra a si mismo y a los bots; las personas avisan con 'fin' */
+  obFinishP0(p);obSend({k:'q',sl:p.sl,fn:p.fin,ft:+(p.finT||0).toFixed(2)})}
+/* ---------- sala previa ---------- */
+function obLobby(pad){
+  if(OB.lobby||OB.on||OB.loading)return;
+  const L=OB.lobby={pad,j:{},done:0};L.j[NET.pid]=obMe();
+  OB.mp=null;const tmp={sid:'lobby'};OB.mp=tmp;obSend({k:'join',pad,i:obMe()});OB.mp=null;
+  setTimeout(()=>{if(OB.lobby!==L||L.done)return;const ids=Object.keys(L.j).map(Number).sort((a,b)=>a-b);
+    if(ids[0]!==NET.pid)return;const list=ids.slice(0,8).map(id=>L.j[id]);
+    if(list.length<2){OB.lobby=null;obEnterSolo(pad);return}
+    const sid=NET.pid+'x'+Date.now().toString(36),seed=(Math.random()*1e9)|0;
+    OB.mp={sid};obSend({k:'open',pad,sid,seed,list});OB.mp=null;obSession(sid,pad,list,seed)},1500);
+  setTimeout(()=>{if(OB.lobby===L&&!L.done){OB.lobby=null;obEnterSolo(pad)}},6000)}
+function obEnterSolo(pad){OB.soloOnce=1;obEnter(pad)}
+function obSession(sid,pad,list,seed){
+  const L=OB.lobby;if(L)L.done=1;OB.lobby=null;
+  list=list.slice().sort((a,b)=>a.pid-b.pid);
+  OB.mp={sid,pad,list,rdy:{},gone:{},pend:[],sa:0,seed};OB.seed=seed;
+  OB.loading=1;toast('Cargando Papu Obby…');
+  setTimeout(()=>{try{obOpen(pad)}catch(e){console.warn('obby',e);OB.loading=0;try{obExit(true)}catch(_){OB.on=0}toast('No se pudo iniciar Papu Obby')}},30)}
+function obMakePlayersMP(){
+  if(OB.P)OB.P.forEach(p=>{try{OB.sc.G.remove(p.a.g);OB.sc.G.remove(p.sh)}catch(e){}});
+  const mp=OB.mp,list=mp.list,rr=obRng((mp.seed|0)+3);
+  const shuf=a=>{a=a.slice();for(let k=a.length-1;k>0;k--){const j=(rr()*(k+1))|0;[a[k],a[j]]=[a[j],a[k]]}return a};
+  const used=list.map(h=>h.skin|0),sk=shuf([0,1,2,3,4,5,6,7,8,9,10].filter(s=>!used.includes(s))),nm=shuf(OB_BOTN.slice());
+  OB.P=[];const meI=list.findIndex(h=>h.pid===NET.pid);
+  const me=obNewP(0,list[meI].skin,list[meI].name,true);me.sl=meI;OB.P.push(me);
+  list.forEach((h,i)=>{if(i===meI)return;const p=obNewP(OB.P.length,h.skin,h.name,false);p.sl=i;p.pid=h.pid;p.pup=1;OB.P.push(p)});
+  for(let s=list.length;s<8;s++){const p=obNewP(OB.P.length,sk[(s-list.length)%sk.length],nm[(s-list.length)%nm.length],false);p.sl=s;p.bot=1;OB.P.push(p)}}
+function obMpReady(){
+  const mp=OB.mp;mp.rdy[NET.pid]=1;obSend({k:'rdy'});
+  setTimeout(()=>{if(OB.mp===mp&&OB.st==='wait'){OB.st='intro';OB.stT=0}},8000)}
+/* ---------- jugadores remotos: se interpolan hacia el ultimo estado recibido ---------- */
+function obPup(p,h){
+  const t=p.net;if(!t)return;
+  const age=Math.min(.3,(performance.now()-t.at)/1000),k=Math.min(1,h*16);
+  const tx=t.x+t.vx*age,tz=t.z+t.vz*age,ty=t.y+(t.gr?0:t.vy*age);
+  if(Math.hypot(tx-p.x,tz-p.z)>7||Math.abs(ty-p.y)>7){p.x=tx;p.y=ty;p.z=tz}
+  else{p.x+=(tx-p.x)*k;p.z+=(tz-p.z)*k;p.y+=(ty-p.y)*Math.min(1,h*22)}
+  p.yaw+=obWrap(t.yaw-p.yaw)*Math.min(1,h*14);
+  p.vx=t.vx;p.vy=t.vy;p.vz=t.vz;p.gr=!!t.gr;p.dn=t.dn;p.respT=t.rs?1:0;
+  if(!(p.heldBy&&OB.t-(p.gbT||0)<.6))p.st=t.st;
+  if(t.out&&!p.out){p.out=1;if(OB.rd===2&&p.q&&!OB.elim.includes(p))OB.elim.push(p)}
+  else if(!t.out&&p.out&&OB.rd===1)p.out=0;
+  if(p.heldBy&&p.st!=='held'&&OB.t-(p.gbT||0)>.6){const g=p.heldBy;p.heldBy=null;if(g.gt===p){g.gt=null;if(g.st==='grab')g.st='run';g.cd=.9}}}
+function obMpTick(h){
+  const mp=OB.mp;if(!mp)return;
+  mp.acc=(mp.acc||0)+h;
+  if(mp.acc>=1/15){mp.acc=0;const L=[],pk=p=>{const r=v=>+v.toFixed(2);return[p.sl,r(p.x),r(p.y),r(p.z),r(p.yaw),r(p.vx),r(p.vy),r(p.vz),Math.max(0,OBS_ST.indexOf(p.st)),p.gr?1:0,p.out?1:0,p.respT>0?1:0,p.dn==null?-1:p.dn]};
+    L.push(pk(OB.P[0]));if(obHost())OB.P.forEach(p=>{if(p.bot&&!p.pup)L.push(pk(p))});obSend({k:'s',L})}
+  mp.chk=(mp.chk||0)+h;
+  if(mp.chk>1){mp.chk=0;
+    OB.P.forEach(p=>{if(p.pup&&!NET.players[p.pid]&&!mp.gone[p.pid]){mp.gone[p.pid]=1;p.pup=0;p.bot=1;p.net=null;try{toast(p.name+' salió de la partida')}catch(e){}}});
+    if(OB.st==='wait'&&obHost()&&obAlive().every(x=>mp.rdy[x.pid])){obSend({k:'go'});OB.st='intro';OB.stT=0}}
+  if(mp.pend.length&&OB.rd===2&&OB.A){const q=mp.pend.splice(0);q.forEach(([pid,m])=>obNetIn(pid,m))}}
+function obMpLeave(){
+  if(OB.mp){try{obSend({k:'lv'})}catch(e){}}
+  OB.mp=null;OB.seed=null;OB.lobby=null;OB.soloOnce=0}
+/* ---------- mensajes ---------- */
+function obNet(pid,m){
+  if(m.k==='join'){
+    if(OB.lobby){if(m.pad===OB.lobby.pad)OB.lobby.j[pid]=m.i;return}
+    if(OB.on||OB.loading||OB.mp||RC.on||RC.loading||RC.lobby||FN.on||FN.loading||BRW.on||BRW.loading)return;
+    try{const S=arcState();if(!held&&mode!=='slam'&&S.out[m.pad]&&S.out[m.pad].me&&performance.now()>ARC.cool){ARC.cool=performance.now()+2500;obLobby(m.pad);if(OB.lobby)OB.lobby.j[pid]=m.i}}catch(e){}
+    return}
+  if(m.k==='open'){const L=OB.lobby;if(L&&!L.done&&m.pad===L.pad&&Array.isArray(m.list)&&m.list.some(p=>p.pid===NET.pid))obSession(m.sid,m.pad,m.list.slice(0,8),m.seed|0);return}
+  const mp=OB.mp;if(!mp||m.s!==mp.sid)return;obNetIn(pid,m)}
+function obNetIn(pid,m){
+  const mp=OB.mp;if(!mp)return;
+  switch(m.k){
+    case 'rdy':mp.rdy[pid]=1;break;
+    case 'go':if(OB.st==='wait'){OB.st='intro';OB.stT=0}break;
+    case 's':{if(!Array.isArray(m.L)||!OB.P)break;const now=performance.now();
+      m.L.forEach(a=>{const p=obBySl(a[0]);if(!p||p.isMe||!obRemote(p))return;
+        if(p.pup&&p.pid!==pid)return;
+        const n=p.net;p.net={x:a[1],y:a[2],z:a[3],yaw:a[4],vx:a[5],vy:a[6],vz:a[7],st:OBS_ST[a[8]]||'run',gr:a[9],out:a[10],rs:a[11],dn:a[12]<0?null:a[12],at:now};
+        if(!n){p.x=a[1];p.y=a[2];p.z=a[3];p.yaw=a[4]}});break}
+    case 'fin':{if(!obHost())break;const p=obBySl(m.sl);if(p&&!p.q&&OB.qn<4&&OB.rd===1&&(OB.st==='run'||OB.st==='end1')){obFinishP0(p);obSend({k:'q',sl:p.sl,fn:p.fin,ft:+(p.finT||0).toFixed(2)})}break}
+    case 'q':{if(obHost())break;const p=obBySl(m.sl);if(p&&!p.q&&OB.rd===1){OB.qApply=1;try{obFinishP0(p)}finally{OB.qApply=0}p.fin=m.fn;p.finT=m.ft}break}
+    case 'e1':{if(obHost()||OB.rd!==1)break;const set=new Set();let fn=0;
+      OB.P.forEach(p=>{p.q=0});m.q.forEach(([sl,f,ft])=>{const p=obBySl(sl);if(p){p.q=1;p.fin=f;p.finT=ft;set.add(sl);fn=Math.max(fn,f)}});OB.qn=set.size;OB.fn=fn;OB.endT=0;obEndR1();break}
+    case 'sc':case 'hub':case 'cn':case 'e2':{
+      if(OB.rd!==2||!OB.A){mp.pend.push([pid,m]);break}
+      if(m.k==='sc'){const A=OB.A;[m.a,m.b].forEach(i=>{const q=A.secs[i];if(q&&q.sec.st===0){q.sec.st=1;q.sec.t=0}})}
+      else if(m.k==='hub'){const A=OB.A;if(A.hub.sec.st===0){A.hub.sec.st=1;A.hub.sec.t=0;obMsg('¡El centro se cae!','',1500,'#ff6a6a')}}
+      else if(m.k==='cn'){const c=OB.A.cann[m.c],tg=obBySl(m.sl);if(c&&tg){c.tg=tg;c.warn=.9;c.t=3;c.sh.rotation.y=Math.atan2(-(tg.x-c.x),-(tg.z-c.z))}}
+      else if(m.k==='e2'){if(OB.st==='r2win'||OB.st==='podium'||obHost())break;OB.elim=(m.el||[]).map(obBySl).filter(Boolean);obEndR2(m.w>=0?obBySl(m.w):null)}
+      break}
+    case 'gb':{const v=obBySl(m.to),g=obBySl(m.by);if(!v||!g||obRemote(v))break;
+      if(v.gt)obRelease(v,false);v.heldBy=g;v.st='held';v.hT=0;v.stg=0;v.gbT=OB.t;g.gt=v;g.st='grab';g.grT=0;break}
+    case 'th':{const v=obBySl(m.to);if(!v||obRemote(v))break;
+      if(v.heldBy||v.st==='held'){const g=v.heldBy;v.heldBy=null;if(g&&g.gt===v)g.gt=null;v.cd=Math.max(v.cd,.5);v.st='stun';v.stT=.45;v.gr=false;v.vx=m.v[0];v.vy=m.v[1];v.vz=m.v[2]}break}
+    case 'hit':{const v=obBySl(m.to);if(v&&!obRemote(v))obHit(v,m.dx,m.dz,7,.7,3.5);break}
+    case 'lv':{const p=OB.P&&OB.P.find(q=>q.pid===pid);if(p&&p.pup){mp.gone[pid]=1;p.pup=0;p.bot=1;p.net=null;try{toast(p.name+' salió de la partida')}catch(e){}}break}
+  }}
 
 
 const MKA={jump:__D[116],start:__D[117],bgm:__D[118]};
@@ -7117,14 +7235,14 @@ const GJA={},GJE={};
 setInterval(()=>{try{if(detOpen)updRoom()}catch(e){}},400);
 {const _vh=()=>document.documentElement.style.setProperty('--vh100',innerHeight+'px');addEventListener('resize',_vh);addEventListener('orientationchange',()=>setTimeout(_vh,300));_vh()}
 setInterval(()=>{['volM','volF'].forEach(i=>{const e=$(i);if(e)e.style.setProperty('--p',e.value+'%')})},250);
-function gjSend(i,need){try{const gm=ARC.G[i];if(NET.on&&gm&&(gm.id==='race'||gm.id==='rap'))emit({t:'gj',pad:i,g:gm.id,need:need|0})}catch(e){}}
-function gjLeave(i){try{const gm=ARC.G[i];if(NET.on&&gm&&(gm.id==='race'||gm.id==='rap'))emit({t:'gl',pad:i})}catch(e){}}
+function gjSend(i,need){try{const gm=ARC.G[i];if(NET.on&&gm&&(gm.id==='race'||gm.id==='rap'||gm.id==='park'))emit({t:'gj',pad:i,g:gm.id,need:need|0})}catch(e){}}
+function gjLeave(i){try{const gm=ARC.G[i];if(NET.on&&gm&&(gm.id==='race'||gm.id==='rap'||gm.id==='park'))emit({t:'gl',pad:i})}catch(e){}}
 function gjDrop(k){const e=GJE[k];if(!e)return;clearInterval(e.iv);try{e.bt.remove()}catch(_){}delete GJE[k]}
 function gjRecv(pid,m){
-  const q=NET.players[pid];if(!q||!Number.isInteger(m.pad)||m.pad<0||m.pad>20||(m.g!=='race'&&m.g!=='rap'))return;
+  const q=NET.players[pid];if(!q||!Number.isInteger(m.pad)||m.pad<0||m.pad>20||(m.g!=='race'&&m.g!=='rap'&&m.g!=='park'))return;
   const key=pid+':'+m.pad;gjDrop(key);
   const need=Math.max(1,Math.min(20,m.need|0||15)),end=performance.now()+need*1000;
-  const gn=m.g==='race'?'Papu Kart Turbo':'Papu Night Funky',L=$('chatL'),d=document.createElement('div'),b=document.createElement('b');b.style.color='#7dff8f';b.textContent='SERVIDOR: ';
+  const gn=m.g==='race'?'Papu Kart Turbo':m.g==='park'?'Papu Obby':'Papu Night Funky',L=$('chatL'),d=document.createElement('div'),b=document.createElement('b');b.style.color='#7dff8f';b.textContent='SERVIDOR: ';
   d.appendChild(b);d.appendChild(document.createTextNode(String(q.name||'Jugador').slice(0,14)+' entró a '+gn+' '));
   const bt=document.createElement('button');bt.style.cssText='font:inherit;font-weight:900;background:linear-gradient(#7cf58b,#1fc44f);color:#073b12;border:3px solid #150a45;border-radius:10px;padding:1px 10px;cursor:pointer;margin-left:4px';
   /* el botón vive MIENTRAS esa persona siga en el círculo (llega 'gl' al salir o al empezar la partida); solo se cae si pasan los segundos de la cuenta o se desconecta */
@@ -7135,7 +7253,7 @@ function gjRecv(pid,m){
   if(chatOpen)L.scrollTop=L.scrollHeight;else{chatUnread=Math.min(99,chatUnread+1);const bd=$('chatBadge');bd.textContent=chatUnread;bd.style.display='inline-block'}
   toast(String(q.name||'Jugador').slice(0,14)+' entró a '+gn+' (abre el chat y pulsa Unirse)')}
 function gjJoin(pad,g,need,rem){
-  if(FN.on||RC.on||RC.loading||RC.lobby||FN.loading||ARC.open>=0)return;if(held){toast('Suelta tu Papu antes de jugar');return}
+  if(FN.on||RC.on||RC.loading||RC.lobby||FN.loading||ARC.open>=0||OB.on||OB.loading||OB.lobby||BRW.on||BRW.loading)return;if(held){toast('Suelta tu Papu antes de jugar');return}
   const go=()=>{const p=ARC.pads&&ARC.pads[pad];if(!p)return;player.position.x=p.x;player.position.z=p.z;py=0;vy=0;try{gY=groundY(p.x,p.z,2)}catch(e){}ARC.cool=0;ARC.cur=pad;ARC.t0=performance.now()-(need-rem)*1000;GJA[pad]=performance.now()+rem*1000};
   if(MOB)openChat(false);
   if(ARC.g&&ARC.g.visible)go();else{casGo(true);const e0=performance.now();setTimeout(()=>{rem=Math.max(.5,rem-(performance.now()-e0)/1000);go()},1500)}}
@@ -7143,6 +7261,7 @@ function applyEvt(pid,m){
   if(m.t==='gcar'){try{gcarNet(pid,m)}catch(e){console.warn('gcar',e)}return}
   if(m.t==='gj'){try{gjRecv(pid,m)}catch(e){console.warn('gj',e)}return}
   if(m.t==='gl'){try{gjDrop(pid+':'+m.pad)}catch(e){}return}
+  if(m.t==='ob'){try{obNet(pid,m)}catch(e){console.warn('ob',e)}return}
   if(m.t==='rc'){try{rcNet(pid,m)}catch(e){console.warn('rc',e)}return}
   if(m.t==='fn'){try{fnNet(pid,m)}catch(e){console.warn('fn',e)}return}
   if(m.t==='gd'){const ow=(typeof m.ow==='string'&&/^[A-Za-z0-9_-]{4,16}$/.test(m.ow))?m.ow:null;if(ow&&!ownerHere(ow))return;   /* su dueño ya no está: el Papu no queda en el suelo */
