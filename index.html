@@ -5853,15 +5853,14 @@ function ctlCss(){
   document.head.appendChild(s)}
 /* ---------- Papu Obby: controles ---------- */
 function obControls(back){
-  if(MOB)return obControlsTxt(back);
   ctlCss();OB.ctl=1;obKb();const b=OB.kb;
   const rows=['u','d','l','r','jump','grab','dance'],RY=[197,293,389,485,581,677,773],W=CTL_IMG.obW,H=CTL_IMG.obH;
   const draw=()=>{
     let h='<img class="cimg" alt="Controles" draggable="false" src="'+CTL_IMG.ob+'">';
-    rows.forEach((a,i)=>{h+='<button class="kk'+(OB.rebind===a?' rb':'')+'" data-a="'+a+'" style="left:'+(400/W*100)+'%;top:'+((RY[i]+12)/H*100)+'%;width:'+(330/W*100)+'%;height:'+(70/H*100)+'%">'+(OB.rebind===a?'Presiona una tecla…':obKn(b[a]))+'</button>'});
+    rows.forEach((a,i)=>{h+='<button class="kk'+(OB.rebind===a?' rb':'')+'" data-a="'+a+'" style="left:'+(400/W*100)+'%;top:'+((RY[i]+12)/H*100)+'%;width:'+(330/W*100)+'%;height:'+(70/H*100)+'%">'+(MOB?({u:'Joystick',d:'Joystick',l:'Joystick',r:'Joystick',jump:'SALTAR',grab:'AGARRAR',dance:'BAILAR'})[a]:(OB.rebind===a?'Presiona una tecla…':obKn(b[a])))+'</button>'});
     h+='<button class="cb" id="obC1" aria-label="Restablecer" style="left:'+(103/W*100)+'%;top:'+(1029/H*100)+'%;width:'+(625/W*100)+'%;height:'+(92/H*100)+'%"></button><button class="cb" id="obC2" aria-label="Volver" style="left:'+(103/W*100)+'%;top:'+(1135/H*100)+'%;width:'+(625/W*100)+'%;height:'+(92/H*100)+'%"></button>';
     obPanel(h,'ci');
-    document.querySelectorAll('#obP .kk').forEach(el=>el.onclick=()=>{OB.rebind=el.dataset.a;draw()});
+    document.querySelectorAll('#obP .kk').forEach(el=>el.onclick=()=>{if(MOB)return;OB.rebind=el.dataset.a;draw()});
     $('obC1').onclick=()=>{OB.kb=Object.assign({},OB_KD);try{localStorage.removeItem('papu_obk')}catch(e){}OB.rebind=null;draw()};
     $('obC2').onclick=()=>{OB.rebind=null;OB.ctl=0;OB.ctlRe=null;back()}};
   OB.ctlRe=draw;draw()}
@@ -5873,7 +5872,6 @@ function obEndPanel(w){
 /* ---------- Papu-Tazos: controles ---------- */
 const BRW_CTL=[['left','Izquierda','Moverte a la izquierda'],['right','Derecha','Moverte a la derecha'],['jump','Saltar','Doble salto en el aire'],['punch','Pegar','Golpe rápido'],['up','Arriba','Con golpe: ataque hacia arriba'],['down','Abajo','Con golpe: ataque bajo · atravesar plataforma'],['guard','Escudo','Mantén; con poder lleno: rayo'],['grab','Agarrar','Agarra · Fatality'],['smash','Golpe fuerte','Mantén ~1.5 s: más carga, más daño'],['x','—','']];
 function brwCfgOpen(){
-  if(MOB)return brwCfgOpenOld();
   ctlCss();const e=brwEl('brC');e.style.display='flex';let wait=null;
   const I=CTL_IMG,W=I.tzW,H=I.tzH,T=I.tzI,acts=BRW_CTL.filter(r=>r[0]!=='x');
   const pc=v=>(v*100).toFixed(3)+'%';
@@ -5881,16 +5879,16 @@ function brwCfgOpen(){
     let h='<div class="box ci"><img class="cimg" alt="Controles" draggable="false" src="'+I.tz+'">';
     acts.forEach(([a,n,d],i)=>{const y=T.rows[i];
       h+='<div class="lb" style="top:'+pc(y/H)+';height:'+pc(84/H)+'"><b>'+n+'</b><small>'+d+'</small></div>'
-        +'<button class="kk'+(wait===a?' rb':'')+'" data-a="'+a+'" style="left:'+pc(400/W)+';top:'+pc((y+12)/H)+';width:'+pc(330/W)+';height:'+pc(70/H)+'">'+(wait===a?'Presiona…':brwKeyName(BRW.cfg.k[a]))+'</button>'});
+        +'<button class="kk'+(wait===a?' rb':'')+'" data-a="'+a+'" style="left:'+pc(400/W)+';top:'+pc((y+12)/H)+';width:'+pc(330/W)+';height:'+pc(70/H)+'">'+(MOB?({left:'◀',right:'▶',jump:'⬆',punch:'🥊',up:'▲',down:'▼',guard:'🛡',grab:'✋',smash:'💥'})[a]:(wait===a?'Presiona…':brwKeyName(BRW.cfg.k[a])))+'</button>'});
     const rowsEnd=T.rows[acts.length];
     /* las filas sobrantes de la imagen se tapan con el fondo del panel (ver clip) */
-    h+='<div class="nt" style="top:'+pc((T.noteY)/H)+';height:'+pc(163/H)+'"><span>Toca una acción y presiona la tecla que quieras. En celular puedes mover los botones táctiles: pulsa <em>MOVER BOTONES</em> y arrástralos.</span></div>'
+    h+='<div class="nt" style="top:'+pc((T.noteY)/H)+';height:'+pc(163/H)+'"><span>'+(MOB?'Estos son tus botones táctiles. Pulsa <em>MOVER BOTONES</em> y arrástralos donde quieras.':'Toca una acción y presiona la tecla que quieras. En celular puedes mover los botones táctiles: pulsa <em>MOVER BOTONES</em> y arrástralos.')+'</span></div>'
       +'<div class="bt" style="top:'+pc(T.btnB/H)+';height:'+pc(92/H)+'">✋ MOVER BOTONES</div><div class="bt" style="top:'+pc(T.btnO/H)+';height:'+pc(92/H)+'">🔄 RESTABLECER</div><div class="bt" style="top:'+pc(T.btnG/H)+';height:'+pc(92/H)+'">✔ GUARDAR</div>'
       +'<button class="cb" id="brEd" aria-label="Mover botones" style="left:'+pc(103/W)+';top:'+pc(T.btnB/H)+';width:'+pc(625/W)+';height:'+pc(92/H)+'"></button>'
       +'<button class="cb" id="brRs" aria-label="Restablecer" style="left:'+pc(103/W)+';top:'+pc(T.btnO/H)+';width:'+pc(625/W)+';height:'+pc(92/H)+'"></button>'
       +'<button class="cb" id="brOk" aria-label="Guardar" style="left:'+pc(103/W)+';top:'+pc(T.btnG/H)+';width:'+pc(625/W)+';height:'+pc(92/H)+'"></button></div>';
     e.innerHTML=h;
-    e.querySelectorAll('.kk').forEach(b=>b.onclick=()=>{wait=b.dataset.a;draw()});
+    e.querySelectorAll('.kk').forEach(b=>b.onclick=()=>{if(MOB)return;wait=b.dataset.a;draw()});
     $('brOk').onclick=()=>{brwCfgSave();document.body.classList.remove('brwEdit');e.style.display='none';document.removeEventListener('keydown',kd,true);brwLayout()};
     $('brRs').onclick=()=>{BRW.cfg=brwCfgLoad();BRW.cfg.k={punch:'e',guard:'q',left:'a',right:'d',jump:' ',grab:'f',smash:'r',up:'w',down:'s'};BRW.cfg.b={};brwCfgSave();brwLayout();wait=null;draw()};
     $('brEd').onclick=()=>{const on=document.body.classList.toggle('brwEdit');if(on){brwBuildHud();$('brw').style.display='block';e.style.opacity=.25;e.style.pointerEvents='none';
