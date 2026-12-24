@@ -582,11 +582,11 @@ const actions = {
     let bv = null; try { bv = JSON.parse(await db('GET', 'bl:' + e.rid + ':' + aid)); } catch (er) {}
     if (!bv || bv.k !== e.k || aid === r.aid) { await saveRec(r); return { ok: false, st: view(r) }; }
     r.esc = null;
-    let item;
-    if (e.k === 'm') { const pay = Math.min(e.a, bv.a); r.money += e.a - pay; item = { rid: e.rid, k: 'm', a: pay }; }
+    let item, paid;
+    if (e.k === 'm') { const pay = Math.min(e.a, bv.a); paid = pay; r.money += e.a - pay; item = { rid: e.rid, k: 'm', a: pay }; }
     else item = { rid: e.rid, k: 'p', l: e.l };
     await db('RPUSH', 'pz:' + aid, JSON.stringify(item)); await db('EXPIRE', 'pz:' + aid, 3 * 86400);
-    await saveRec(r); return { ok: true, st: view(r) };
+    await saveRec(r); return { ok: true, paid, st: view(r) };
   },
   async betclaim(b) {
     const r = await userFromTok(b.tok); accrue(r, Date.now());
