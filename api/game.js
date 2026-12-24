@@ -98,6 +98,10 @@ const ukey = u => 'u:' + u.toLowerCase();
 const emptySlots = () => Array(NSLOT).fill(-1);
 /* EXCLUSIVO: objetos que NUNCA se pierden al reiniciar progreso ni al hacer Rebirth (misma lista que el cliente) */
 const EXCLUSIVO = ['dance', 'freddy', 'perd'];
+const SOON = ['mask'];   /* en la tienda sin precio: PRÓXIMAMENTE */
+const ADMIN_TOOLS = ['bat', 'push', 'bomba', 'freezer', 'mask'];
+/* el admin recibe una vez todas las armas para probarlas; si hace Rebirth las pierde igual que todos */
+function adminGift(r) { if (!isAdminUser(r.user) || r.gift === 1) return; const iv = Array.isArray(r.inv) ? r.inv : (r.inv = []); ADMIN_TOOLS.forEach(i => { if (!iv.includes(i)) iv.push(i); }); r.gift = 1; }
 const RETIRED = ['dance'];   /* ya no se vende; quien lo compró a tiempo lo conserva */
 /* reinicio de progreso a cero (reiniciar cuenta o Rebirth): conserva siempre los objetos exclusivos */
 function resetProgress(r) {
@@ -318,7 +322,7 @@ const actions = {
       if (!safeEq(pass, ADMIN_PASS)) { await fail(user); throw new Err('Usuario o contraseña incorrectos.'); }
       const r = await adminRec();
       r.sid = crypto.randomBytes(9).toString('base64url'); r.kk = 0; r.t = Date.now(); r.seen = r.t; r.off = 0; r.lin = r.t;
-      settleHeld(r); touchCat(r); await ensureAid(r);
+      settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r);
       await db('SADD', 'users', ADMIN_USER.toLowerCase());
       await saveRec(r);
       return { admin: true, tok: signTok({ u: r.user, sid: r.sid, adm: 1, exp: Date.now() + 7 * 864e5 }), st: view(r), ...(await evInfo()) };
@@ -338,7 +342,7 @@ const actions = {
     if (!(t && t.adm) && await isClosed()) throw new Err(CLOSED_MSG, 'closed');
     if (!(t && t.adm) && await evBusy()) { const rr = await userFromTok(b.tok).catch(() => null); if (!(rr && rr.seen && Date.now() - rr.seen < EV_REJOIN_MS)) throw new Err(EV_BLOCK, 'event'); }   /* reconexión: si estabas jugando hace menos de 2 min (se cayó la sala por lag) puedes volver */
     const r = await userFromTok(b.tok);
-    r.t = Date.now(); r.seen = r.t; r.off = 0; settleHeld(r); touchCat(r); await ensureAid(r); await saveRec(r);
+    r.t = Date.now(); r.seen = r.t; r.off = 0; settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r); await saveRec(r);
     return { tok: b.tok, st: view(r), ...(t && t.adm ? { admin: true } : {}), ...(await evInfo()) };
   },
   /* la pestaña se cerro o el navegador paso al fondo: se guarda el progreso y se marca fuera de linea al instante (una sola peticion, solo al salir) */
@@ -485,6 +489,13 @@ const actions = {
   async obuy(b) {
     const r = await userFromTok(b.tok); accrue(r, Date.now());
     const id = String(b.id || '');
+    /* objetos PRÓXIMAMENTE (sin precio): solo el admin los puede tomar para probarlos */
+    if (SOON.includes(id)) {
+      if (!isAdminUser(r.user)) throw new Err('Ese objeto llega próximamente.', 'bad');
+      const iv = Array.isArray(r.inv) ? r.inv : (r.inv = []);
+      if (!iv.includes(id)) iv.push(id);
+      await saveRec(r); return { st: view(r) };
+    }
     if (!OPRICE[id]) throw new Err('Jugada no válida.', 'bad');
     if (RETIRED.includes(id)) throw new Err('Ese objeto ya no está a la venta.', 'bad');
     const inv = Array.isArray(r.inv) ? r.inv : (r.inv = []);
