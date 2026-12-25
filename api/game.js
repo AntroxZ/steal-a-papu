@@ -190,7 +190,7 @@ function accrue(r, now) {
   let inc = 0; r.slots.forEach(l => { if (l >= 0) inc += INC[l] || 0; });
   r.money = Math.min(MAXM, r.money + inc * rbMult(r) * dt); r.t = now; r.seen = now; r.off = 0;
 }
-const view = r => ({ esc: r.esc ? { rid: r.esc.rid, k: r.esc.k, a: r.esc.a || 0, l: r.esc.l == null ? -1 : r.esc.l } : null, rb: r.rb | 0, nick: r.nick, skin: r.skin, money: Math.round(r.money * 100) / 100, slots: r.slots, aid: r.aid, held: r.held == null ? -1 : r.held, cat: r.cat || {}, deco: decoView(r), inv: Array.isArray(r.inv) ? r.inv : [], vol: r.vol || null, cmd: (r.cmd && Date.now() - r.cmd.ts < 90000) ? { id: r.cmd.id, on: r.cmd.on, age: Date.now() - r.cmd.ts } : null });
+const view = r => ({ esc: r.esc ? { rid: r.esc.rid, k: r.esc.k, a: r.esc.a || 0, l: r.esc.l == null ? -1 : r.esc.l } : null, rb: r.rb | 0, sk: r.sk | 0, nick: r.nick, skin: r.skin, money: Math.round(r.money * 100) / 100, slots: r.slots, aid: r.aid, held: r.held == null ? -1 : r.held, cat: r.cat || {}, deco: decoView(r), inv: Array.isArray(r.inv) ? r.inv : [], vol: r.vol || null, cmd: (r.cmd && Date.now() - r.cmd.ts < 90000) ? { id: r.cmd.id, on: r.cmd.on, age: Date.now() - r.cmd.ts } : null });
 function decoView(r) { const d = r.dco || {}; return { o: Array.isArray(d.o) ? d.o : [], c: d.c | 0, f: d.f ? 1 : 0, n: r.fl || 1 }; }
 /* catálogo (bitácora): primera vez que colocaste cada Papu en tu base. Los Papus que ya tenías puestos antes del catálogo se anotan una sola vez */
 function touchCat(r) {
@@ -673,6 +673,13 @@ const actions = {
     const r = await userFromTok(b.tok), n = cleanNick(b.nick);
     if (!n) throw new Err('Escribe un nickname.');
     r.nick = n; await saveRec(r); return { st: view(r) };
+  },
+  /* record de Papu-Suika: vive en la cuenta (se ve igual en la compu y en el celular) y solo puede subir */
+  async skrec(b) {
+    const r = await userFromTok(b.tok), p = Math.floor(+b.p);
+    if (!(p > 0 && p <= 200000)) throw new Err('Récord no válido.', 'bad');
+    if (p > (r.sk | 0)) { r.sk = p; await saveRec(r); }
+    return { st: view(r) };
   },
   async skin(b) {
     const r = await userFromTok(b.tok), k = b.k;
