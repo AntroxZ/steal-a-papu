@@ -4590,7 +4590,7 @@ body.rcOn.obOn.isadm #admBtn{display:flex!important;visibility:visible!important
 #obM.on{opacity:1;transform:scale(1)}
 #obS{position:absolute;left:0;right:0;top:calc(24vh + max(40px,10.5vh));text-align:center;font-size:max(14px,3.4vh);text-shadow:0 3px 0 #000a;opacity:0;transition:opacity .25s}
 #obS.on{opacity:1}
-#obCd{position:absolute;left:0;right:0;top:20vh;text-align:center;font-size:max(70px,26vh);line-height:1;text-shadow:0 8px 0 #0008;-webkit-text-stroke:5px #2a1450;paint-order:stroke fill;opacity:0}
+#obCd{position:absolute;left:0;right:0;top:34vh;text-align:center;font-size:max(70px,26vh);line-height:1;text-shadow:0 8px 0 #0008;-webkit-text-stroke:5px #2a1450;paint-order:stroke fill;opacity:0}
 #obCd.pop{animation:obPop .9s ease-out}
 @keyframes obPop{0%{opacity:0;transform:scale(2.2)}18%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0;transform:scale(.8)}}
 #obHint{position:absolute;left:0;right:0;bottom:7.2vh;text-align:center;font-size:max(11px,2vh);opacity:.9;text-shadow:0 2px 0 #000}
@@ -4602,7 +4602,7 @@ body.obMob #obh .tb{display:flex;align-items:center;justify-content:center;flex-
 #obBJ{background:linear-gradient(#3dd6ff,#1c7bff);width:max(86px,19vh);height:max(86px,19vh);right:3vw;bottom:5vh;font-size:max(36px,8vh)}
 #obBG{background:linear-gradient(#ffb02e,#ff6a1c);width:max(66px,14vh);height:max(66px,14vh);right:max(110px,calc(3vw + 22vh));bottom:max(60px,14vh);font-size:max(26px,6vh)}
 #obBG small,#obBJ small{font-size:max(9px,1.7vh);margin-top:-2px}
-@media (orientation:portrait){#obM{font-size:max(24px,9.6vw);top:28vh}#obS{top:calc(28vh + max(30px,12vw));font-size:max(13px,4.1vw);padding:0 4vw}#obh .chip{font-size:max(11px,1.7vh);padding:.3vh 2vw;border-width:2px}#obh .chip.pos{font-size:max(16px,2.6vh)}#obh .tc{top:9.4vh}#obBJ{width:max(86px,20vw);height:max(86px,20vw);bottom:9vh;font-size:max(30px,8vw)}#obBG{width:max(66px,15vw);height:max(66px,15vw);right:max(110px,27vw);bottom:12vh;font-size:max(24px,6vw)}}
+@media (orientation:portrait){#obCd{font-size:27vw;top:24vh}#obM{font-size:max(24px,9.6vw);top:28vh}#obS{top:calc(28vh + max(30px,12vw));font-size:max(13px,4.1vw);padding:0 4vw}#obh .chip{font-size:max(11px,1.7vh);padding:.3vh 2vw;border-width:2px}#obh .chip.pos{font-size:max(16px,2.6vh)}#obh .tc{top:9.4vh}#obBJ{width:max(86px,20vw);height:max(86px,20vw);bottom:9vh;font-size:max(30px,8vw)}#obBG{width:max(66px,15vw);height:max(66px,15vw);right:max(110px,27vw);bottom:12vh;font-size:max(24px,6vw)}#obBG small{font-size:max(8.5px,2.4vw);letter-spacing:0}#obBJ small{font-size:max(10px,3vw)}}
 #obBG.near{animation:obNear .5s infinite alternate;box-shadow:0 0 0 6px #fff8,0 5px 0 #0007}
 @keyframes obNear{to{transform:scale(1.1)}}
 #obPa{right:1.4vw;top:max(50px,8.2vh);width:max(40px,7vh);height:max(40px,7vh);font-size:max(18px,3.4vh);background:#4d1fc2;border-width:3px}
@@ -5129,7 +5129,7 @@ function obStartR2(){
   OB.st='intro';OB.stT=0;OB.cdN=4;obHudShow(true);obHud(true);
   obMsg('¡LA GRAN FINAL!',me.q?(obGal()?'Panal Estelar: el piso desaparece al pisarlo. ¡No te detengas!':(MOB?'Sobrevive: ¡las islas caen! Agarra y lanza':'Sobrevive: ¡las islas caen! Agarra y lanza (clic)')):'Mirando la final',2600,'#ffe14a');
   const r1=document.getElementById('obPr');if(r1)r1.style.display='none'}
-function obR2Go(){obMsg('¡Último en pie gana!','',1800,'#ffe14a')}
+function obR2Go(){setTimeout(()=>{if(OB.on&&OB.st==='r2run')obMsg('¡Último en pie gana!','',1800,'#ffe14a')},1150)}   /* cuando ya se fue el semaforo, para que no se encimen */
 function obR2Tick(h){
   const A=OB.A,L=OB.L;if(A.hex){obPanalTick(h);return}if(OB.st==='r2run'){
     const T=OB.t-OB.t0;A.nextT-=h;
@@ -5996,7 +5996,7 @@ function mkAudTick(){if(!RC.on&&!OB.on)mkTL(-1);const racing=RC.on&&(RC.st==='go
 function mkTL(n){
   let e=document.getElementById('mkTL');
   if(!e){e=document.createElement('div');e.id='mkTL';e.innerHTML='<div class="mkp"><i></i><i></i><i></i></div><div class="mkg"></div>';document.body.appendChild(e);
-    const st=document.createElement('style');st.textContent='#mkTL{position:fixed;left:50%;top:10.5vh;transform:translateX(-50%);z-index:119;pointer-events:none;display:none;filter:drop-shadow(0 8px 14px #0009)}#mkTL .mkp{display:flex;gap:min(2.2vw,16px);background:linear-gradient(#2b2b32,#0e0e12);border:4px solid #55555f;border-radius:999px;padding:min(2.2vw,14px) min(3vw,24px)}#mkTL .mkp i{display:block;width:min(11vw,15vh,84px);height:min(11vw,15vh,84px);border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a1414,#180606);box-shadow:inset 0 0 0 3px #00000088;transition:none}#mkTL .mkp i.r{background:radial-gradient(circle at 35% 30%,#ff9a8a,#ff2a1c 55%,#a00);box-shadow:0 0 26px 6px #ff2a1c99,inset 0 0 0 3px #00000055}#mkTL.g .mkp i{background:radial-gradient(circle at 35% 30%,#d6ffb0,#3dff3d 55%,#0a9a1a);box-shadow:0 0 30px 8px #4dff4daa,inset 0 0 0 3px #00000055}';document.head.appendChild(st)}
+    const st=document.createElement('style');st.textContent='#rcItem{transition:opacity .25s}body:has(#mkTL[style*="display: block"]) #rcItem{opacity:0!important}#mkTL{position:fixed;left:50%;top:10.5vh;transform:translateX(-50%);z-index:119;pointer-events:none;display:none;filter:drop-shadow(0 8px 14px #0009)}#mkTL .mkp{display:flex;gap:min(2.2vw,16px);background:linear-gradient(#2b2b32,#0e0e12);border:4px solid #55555f;border-radius:999px;padding:min(2.2vw,14px) min(3vw,24px)}#mkTL .mkp i{display:block;width:min(11vw,15vh,84px);height:min(11vw,15vh,84px);border-radius:50%;background:radial-gradient(circle at 35% 30%,#3a1414,#180606);box-shadow:inset 0 0 0 3px #00000088;transition:none}#mkTL .mkp i.r{background:radial-gradient(circle at 35% 30%,#ff9a8a,#ff2a1c 55%,#a00);box-shadow:0 0 26px 6px #ff2a1c99,inset 0 0 0 3px #00000055}#mkTL.g .mkp i{background:radial-gradient(circle at 35% 30%,#d6ffb0,#3dff3d 55%,#0a9a1a);box-shadow:0 0 30px 8px #4dff4daa,inset 0 0 0 3px #00000055}';document.head.appendChild(st)}
   if(n===MK.lastN&&e.style.display!=='none')return;MK.lastN=n;
   if(n<0){e.style.display='none';return}
   e.style.display='block';e.classList.toggle('g',n>=4);[...e.querySelectorAll('.mkp i')].forEach((d,i)=>d.classList.toggle('r',n>=4||i<n))}
