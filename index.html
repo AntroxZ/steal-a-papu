@@ -326,8 +326,8 @@ function perfTick(now){
   if(!running||document.hidden){okT=0;return}
   if(now-limT>30000){limT=now;PRLIM=PRMAX}   /* cada 90 s vuelve a probar subir (por si conectaron el cargador) */
   if(now-drsT<1200)return;
-  if(ftEma>21.5&&PR>PRMIN){   /* menos de ~51 FPS: baja la resolución ya */
-    PR=Math.max(PRMIN,PR-.0625);if(now-probeT<5000)PRLIM=Math.max(PRMIN,PR);   /* si recién había subido y se atrasó, ese nivel es el techo */
+  if(ftEma>(COARSE?21.5:19.6)&&PR>PRMIN){   /* menos de ~51 FPS: baja la resolución ya */
+    PR=Math.max(PRMIN,PR-(ftEma>27?.1875:ftEma>23.5?.125:.0625));if(now-probeT<5000)PRLIM=Math.max(PRMIN,PR);   /* si recién había subido y se atrasó, ese nivel es el techo */
     R.setPixelRatio(PR);resize();drsT=now;okT=0}
   else if(ftEma<17.4&&PR<PRLIM){   /* aguanta 60 con holgura: sube poco a poco */
     if(!okT)okT=now;else if(now-okT>2200){PR=Math.min(PRLIM,PR+.125);R.setPixelRatio(PR);resize();drsT=now;okT=now;probeT=now}}
@@ -9489,10 +9489,20 @@ function ppRender(){
   const u=PP.mF.uniforms;u.t.value=PP.rt.texture;{const a=DAY.amb;u.na.value=Math.abs(a.x-1)+Math.abs(a.y-1)+Math.abs(a.z-1)>.01?1:0;u.amb.value.copy(a);u.dz.value=PP.rt.depthTexture}u.px.value.set(1/w,1/h);u.kb.value=PP.lv>=2?z.k:0;u.bl.value=PP.lv>=2?PP.d1.texture:null;u.ka.value=PP.lv>=3?z.ao:0;u.ao.value=PP.lv>=3?PP.a2.texture:null;u.ks.value=PP.lv>=3&&SUN.on?.68*SUN.k:0;u.sat.value=z.sat;u.con.value=z.con;u.vig.value=z.vig;
   ppPass(PP.mF,null);R.autoClear=ac}
 /* nivel automatico: sube cuando sobra tiempo, baja si el equipo no llega */
+/* equipos modestos: se recuerda la resolucion que mejor corrio y el piso al que se tuvo que bajar */
+const PPR={lo:0,go:0,ok:0,sv:0};try{const a=+localStorage.getItem('papuPR'),b=+localStorage.getItem('papuPRs');if(a>=.7&&a<.9)PPR.lo=a;if(b>=.7&&b<=2)PPR.go=b}catch(e){}
+function ppRes(now){
+  if(!running||document.hidden||window.__rn===0)return;
+  if(PPR.lo&&PRMIN>PPR.lo&&!COARSE)PRMIN=PPR.lo;
+  if(!PPR.ok){PPR.ok=now;if(PPR.go&&PPR.go<PR){PR=Math.max(PRMIN,Math.min(PRMAX,PPR.go));R.setPixelRatio(PR);resize();drsT=now}PPR.sv=now;return}
+  if(now-PPR.sv>12000&&ftEma<19){PPR.sv=now;try{localStorage.setItem('papuPRs',PR.toFixed(3))}catch(e){}}}
 function ppAuto(now){
+  ppRes(now);
   if(!PP.ok)return;if(PPQ!=null&&PPQ!==''){PP.lv=Math.max(0,Math.min(3,+PPQ||0));if(PP.lv===0)PP.lv=0;return}
   if(!PP.lv){PP.lv=(()=>{try{return +localStorage.getItem('papuFXa')||2}catch(e){return 2}})();PP.at=now;return}
   if(now-(PP.at||0)<4000||document.hidden)return;
+  /* ya sin efectos caros y sigue bajo 50 cuadros: baja un poco mas la resolucion (el suavizado de bordes lo disimula) */
+  if(!COARSE&&running&&ftEma>19.6&&PP.lv===1&&PR<=PRMIN+.05&&PRMIN>.71){PRMIN=PPR.lo=Math.max(.7,+(PRMIN-.1).toFixed(2));PP.at=now;try{localStorage.setItem('papuPR',PRMIN)}catch(e){}return}
   if(ftEma>19.5&&PR<=PRMIN+.05&&PP.lv>1){PP.lv--;PP.max=PP.lv;PP.at=now;PP.dn=now}
   else if(ftEma<17.3&&PP.lv<PP.max&&PR>=Math.min(1.1,PRLIM)&&now-PP.at>7000){PP.lv++;PP.at=now}
   else return;try{localStorage.setItem('papuFXa',PP.lv)}catch(e){}}
