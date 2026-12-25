@@ -156,10 +156,36 @@ function betPlace(r, lvl, pref) {
   r.slots[s] = lvl; touchCat(r); if (!r.cat[lvl]) r.cat[lvl] = Date.now();
   return true;
 }
+/* premios de apuestas: se sacan de la lista del ganador (pz:cuenta) y del pozo de la carrera (pf:rid) */
+async function betPop(r, rid, pool) {
+  const key = 'pz:' + r.aid, keep = [], mine = [];
+  for (let i = 0; i < 40; i++) { const x = await db('LPOP', key); if (!x) break; let it = null; try { it = JSON.parse(x); } catch (er) {} if (it && (!rid || it.rid === rid)) { it._k = key; mine.push(it); } else if (it) keep.push(x); }
+  for (const x of keep) await db('RPUSH', key, x);
+  if (rid && pool) for (let i = 0; i < 8; i++) { const x = await db('LPOP', 'pf:' + rid); if (!x) break; let it = null; try { it = JSON.parse(x); } catch (er) {} if (it) { it._k = 'pf:' + rid; mine.push(it); } }
+  return mine;
+}
+/* quien se salio habiendo apostado mas que el ganador recibe la diferencia la proxima vez que entre */
+async function betExcess(mine, own) { if (own && own.k === 'm') for (const it of mine) if (it.k === 'm' && it.f && it.a > own.a) { const k = 'pz:' + it.f; await db('RPUSH', k, JSON.stringify({ rid: '-', k: 'm', a: it.a - own.a, d: 1 })); await db('EXPIRE', k, 3 * 86400); } }
+async function betUnpop(r, mine) { for (const it of mine) { const k = it._k; delete it._k; await db('RPUSH', k, JSON.stringify(it)); await db('EXPIRE', k, 86400); } }
+function betTake(r, it, own, out) {
+  out.n++;
+  if (it.k === 'm') { const a = own && own.k === 'm' ? Math.min(it.a, own.a) : it.a; r.money = Math.min(MAXM, r.money + a); out.m += a; }   /* cada quien cobra hasta lo que aposto */
+  else if (betPlace(r, it.l)) out.got.push(it.l); else out.lost.push(it.l);
+}
+/* al entrar: si cerraste el juego justo al ganar, tu premio y tu apuesta te esperan aqui */
+async function betSweep(r) {
+  const mine = await betPop(r, null, false); if (!mine.length) return null;
+  const out = { m: 0, got: [], lost: [], n: 0 }, e = r.esc;
+  if (e && mine.some(it => it.rid === e.rid)) { mine.push(...await betPool(e.rid)); r.esc = null; if (e.k === 'm') r.money += e.a; else if (!betPlace(r, e.l, e.s)) out.lost.push(e.l); }
+  for (const it of mine) betTake(r, it, e && e.rid === it.rid ? e : null, out);
+  return { mine, out };
+}
+async function betPool(rid) { const a = []; for (let i = 0; i < 8; i++) { const x = await db('LPOP', 'pf:' + rid); if (!x) break; try { const it = JSON.parse(x); it._k = 'pf:' + rid; a.push(it); } catch (er) {} } return a; }
+async function saveSweep(r) { const e = r.esc, w = await betSweep(r); try { await saveRec(r); } catch (er) { if (w) await betUnpop(r, w.mine); throw er; } if (w && e && !r.esc) await betExcess(w.mine.filter(it => it.rid === e.rid), e); return w ? { pz: w.out } : {}; }
 /* ---- ingresos: el servidor calcula el dinero, el cliente no puede inventarlo ---- */
 function accrue(r, now) {
   const dms = Math.min(Math.max(now - (r.t || now), 0), MAX_DT), dt = dms / 1000;
-  if (r.esc && now - r.esc.ts > BET_EXP) r.esc = null;   /* apuesta abandonada: se pierde (no hay reembolso) */
+  if (r.esc && now - r.esc.ts > BET_EXP) { const e = r.esc; r.esc = null; if (e.k === 'm') r.money += e.a; else betPlace(r, e.l, e.s); }   /* nadie gano ni la reclamo (se cayo toda la sala): se devuelve. Si te sales tu, se la lleva el ganador */
   r.pt = (r.pt || 0) + dms;   /* tiempo jugado (ms), para la tabla de clasificación */
   let inc = 0; r.slots.forEach(l => { if (l >= 0) inc += INC[l] || 0; });
   r.money = Math.min(MAXM, r.money + inc * rbMult(r) * dt); r.t = now; r.seen = now; r.off = 0;
@@ -198,9 +224,26 @@ async function loadRec(user) {
   if (!s) return null;
   const r = JSON.parse(s);
   while (r.slots.length < NSLOT) r.slots.push(-1);   /* cuentas viejas tenian 10 espacios */
+  Object.defineProperty(r, '_v', { value: r.vr | 0, writable: true, enumerable: false });   /* version con la que se leyo */
   return r;
 }
-const saveRec = r => db('SET', ukey(r.user), JSON.stringify(r));
+/* ---- GUARDADO SEGURO: cada cuenta lleva un numero de version (vr). Solo se guarda si nadie mas la cambio entre la lectura y la escritura;
+   si dos peticiones del mismo jugador llegan juntas (robo + sync, cerrar la pestaña + pagar una apuesta...) la segunda se repite sola con los datos nuevos.
+   Es un solo comando, igual que el SET de antes. Tambien guarda dos cuentas a la vez (robos) sin que se pueda duplicar ni perder un Papu ---- */
+class Conflict extends Error {}
+const CAS = `for i=1,#KEYS do local c=redis.call('GET',KEYS[i]) if not c then return -1 end local v=string.match(c,'"vr":(%d+)') or '0' if v~=ARGV[i*2] then return 0 end end for i=1,#KEYS do redis.call('SET',KEYS[i],ARGV[i*2-1]) end return 1`;
+let noEval = false;
+async function saveRec(...rs) {
+  const keys = [], args = [];
+  for (const r of rs) { const v0 = r._v | 0; r.vr = v0 + 1; keys.push(ukey(r.user)); args.push(JSON.stringify(r), String(v0)); }
+  let x = null;
+  if (!noEval) { try { x = await db('EVAL', CAS, String(keys.length), ...keys, ...args); } catch (e) { if (!/eval|script|unknown command|not allowed|permission|NOPERM/i.test(String(e && e.message))) throw e; noEval = true; console.error('sin EVAL:', e.message); } }
+  if (noEval) { for (let i = 0; i < keys.length; i++) await db('SET', keys[i], args[i * 2]); x = 1; }
+  if (+x === 0) throw new Conflict('conflicto');
+  if (+x === -1) throw rs.length > 1 ? new Conflict('cuenta borrada') : new Err('Esta cuenta ya no existe.', 'auth');
+  for (const r of rs) { if (r._v === undefined) Object.defineProperty(r, '_v', { value: r.vr, writable: true, enumerable: false }); else r._v = r.vr; }
+  return 'OK';
+}
 
 async function userFromTok(tok) {
   const t = readTok(tok);
@@ -324,8 +367,8 @@ const actions = {
       r.sid = crypto.randomBytes(9).toString('base64url'); r.kk = 0; r.t = Date.now(); r.seen = r.t; r.off = 0; r.lin = r.t;
       settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r);
       await db('SADD', 'users', ADMIN_USER.toLowerCase());
-      await saveRec(r);
-      return { admin: true, tok: signTok({ u: r.user, sid: r.sid, adm: 1, exp: Date.now() + 7 * 864e5 }), st: view(r), ...(await evInfo()) };
+      const pz = await saveSweep(r);
+      return { admin: true, tok: signTok({ u: r.user, sid: r.sid, adm: 1, exp: Date.now() + 7 * 864e5 }), st: view(r), ...pz, ...(await evInfo()) };
     }
     const r = await loadRec(user);
     if (!r || !safeEq(decPass(r.pass), pass)) { await fail(user); throw new Err('Usuario o contraseña incorrectos.'); }
@@ -333,8 +376,8 @@ const actions = {
     if ((await evBusy()) && !(r.seen && Date.now() - r.seen < EV_REJOIN_MS)) throw new Err(EV_BLOCK, 'event');   /* quien ya estaba jugando y se cayó puede volver; las cuentas que llevaban rato fuera no
     r.sid = crypto.randomBytes(9).toString('base64url'); r.kk = 0; r.t = Date.now(); r.seen = r.t; r.off = 0; r.lin = r.t; /* sin ingresos mientras estuviste fuera */
     settleHeld(r); touchCat(r); await ensureAid(r);
-    await saveRec(r);
-    return { tok: signTok({ u: r.user, sid: r.sid, exp: Date.now() + TOKEN_DAYS * 864e5 }), st: view(r), ...(await evInfo()) };
+    const pz = await saveSweep(r);
+    return { tok: signTok({ u: r.user, sid: r.sid, exp: Date.now() + TOKEN_DAYS * 864e5 }), st: view(r), ...pz, ...(await evInfo()) };
   },
   async resume(b) {
     const t = readTok(b.tok);
@@ -342,8 +385,8 @@ const actions = {
     if (!(t && t.adm) && await isClosed()) throw new Err(CLOSED_MSG, 'closed');
     if (!(t && t.adm) && await evBusy()) { const rr = await userFromTok(b.tok).catch(() => null); if (!(rr && rr.seen && Date.now() - rr.seen < EV_REJOIN_MS)) throw new Err(EV_BLOCK, 'event'); }   /* reconexión: si estabas jugando hace menos de 2 min (se cayó la sala por lag) puedes volver */
     const r = await userFromTok(b.tok);
-    r.t = Date.now(); r.seen = r.t; r.off = 0; settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r); await saveRec(r);
-    return { tok: b.tok, st: view(r), ...(t && t.adm ? { admin: true } : {}), ...(await evInfo()) };
+    r.t = Date.now(); r.seen = r.t; r.off = 0; settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r); const pz = await saveSweep(r);
+    return { tok: b.tok, st: view(r), ...pz, ...(t && t.adm ? { admin: true } : {}), ...(await evInfo()) };
   },
   /* la pestaña se cerro o el navegador paso al fondo: se guarda el progreso y se marca fuera de linea al instante (una sola peticion, solo al salir) */
   async away(b) {
@@ -407,7 +450,8 @@ const actions = {
     if (!/^[a-z0-9]{4,12}$/.test(gid) || r.held >= 0) { await saveRec(r); return { ok: false, st: view(r) }; }
     const v = await db('GETDEL', 'g:' + gid);
     if (v == null) { await saveRec(r); return { ok: false, st: view(r) }; }
-    r.held = +v; r.hpaid = 0; await saveRec(r);
+    r.held = +v; r.hpaid = 0;
+    try { await saveRec(r); } catch (e) { if (e instanceof Conflict) await db('SET', 'g:' + gid, v, 'EX', 60); throw e; }
     return { ok: true, lvl: r.held, st: view(r) };
   },
   /* robar de la base de otro jugador (el cliente exige mantener E 7 s) */
@@ -423,9 +467,9 @@ const actions = {
     if (v.off && v.mob && !pgView(await db('GET', 'ev:pg'), Date.now())) { await saveRec(r); throw Object.assign(new Err('Ese jugador no está disponible.', 'bad'), { st: view(r) }); }
     accrue(v, Date.now());
     const lvl = v.slots[slot];
-    if (lvl == null || lvl < 0) { await saveRec(v); await saveRec(r); return { ok: false, st: view(r) }; }
-    v.slots[slot] = -1; await saveRec(v);
-    r.held = lvl; r.hpaid = 0; r.sc = (r.sc || 0) + 1; await saveRec(r);   /* un robo más para la tabla de clasificación */
+    if (lvl == null || lvl < 0) { await saveRec(r); return { ok: false, st: view(r) }; }
+    v.slots[slot] = -1;
+    r.held = lvl; r.hpaid = 0; r.sc = (r.sc || 0) + 1; await saveRec(v, r);   /* un robo más para la tabla de clasificación */
     return { ok: true, lvl, st: view(r) };
   },
   /* traspaso de anfitrion: el admin pide una prueba corta y el anfitrion actual la verifica (la prueba no sirve para nada mas) */
@@ -575,38 +619,52 @@ const actions = {
     await db('DEL', 'bl:' + b.rid + ':' + r.aid);
     await saveRec(r); return { ok: true, st: view(r) };
   },
+  /* to='*' = me salgo a media carrera: mi apuesta queda en el pozo de esa carrera (pf:rid) y se la lleva quien gane */
   async betpay(b) {
     const r = await userFromTok(b.tok); accrue(r, Date.now());
-    const aid = String(b.to || ''), e = r.esc;
-    if (!e || e.rid !== b.rid || !/^[A-Za-z0-9_-]{4,16}$/.test(aid)) { await saveRec(r); return { ok: false, st: view(r) }; }
-    let bv = null; try { bv = JSON.parse(await db('GET', 'bl:' + e.rid + ':' + aid)); } catch (er) {}
-    if (!bv || bv.k !== e.k || aid === r.aid) { await saveRec(r); return { ok: false, st: view(r) }; }
+    const aid = String(b.to || ''), e = r.esc, pool = aid === '*';
+    if (r.lp && r.lp.rid === b.rid && !(e && e.rid === b.rid)) { await saveRec(r); return { ok: true, paid: r.lp.a, st: view(r) }; }   /* ya se habia entregado (la respuesta no te llego) */
+    if (!e || e.rid !== b.rid || !(pool || /^[A-Za-z0-9_-]{4,16}$/.test(aid))) { await saveRec(r); return { ok: false, st: view(r) }; }
+    let bv = null;
+    if (!pool) { try { bv = JSON.parse(await db('GET', 'bl:' + e.rid + ':' + aid)); } catch (er) {} if (!bv || bv.k !== e.k || aid === r.aid) { await saveRec(r); return { ok: false, st: view(r) }; } }
     r.esc = null;
     let item, paid;
-    if (e.k === 'm') { const pay = Math.min(e.a, bv.a); paid = pay; r.money += e.a - pay; item = { rid: e.rid, k: 'm', a: pay }; }
-    else item = { rid: e.rid, k: 'p', l: e.l };
-    await db('RPUSH', 'pz:' + aid, JSON.stringify(item)); await db('EXPIRE', 'pz:' + aid, 3 * 86400);
-    await saveRec(r); return { ok: true, paid, st: view(r) };
+    if (e.k === 'm') { const pay = pool ? e.a : Math.min(e.a, bv.a); paid = pay; r.money += e.a - pay; item = { rid: e.rid, k: 'm', a: pay, f: r.aid }; }
+    else item = { rid: e.rid, k: 'p', l: e.l, f: r.aid };
+    r.lp = { rid: e.rid, a: paid == null ? 0 : paid };
+    await saveRec(r);   /* primero sale de tu cuenta (una sola vez) y despues entra al premio */
+    const key = (pool ? 'pf:' + e.rid : 'pz:' + aid);
+    await db('RPUSH', key, JSON.stringify(item)); await db('EXPIRE', key, pool ? 10800 : 3 * 86400);
+    return { ok: true, paid, st: view(r) };
   },
+  /* cobrar. from = cuentas de los demas apostadores: si alguno se desconecto sin pagar, su apuesta (que ya estaba en custodia) se entrega aqui */
   async betclaim(b) {
-    const r = await userFromTok(b.tok); accrue(r, Date.now());
+    const now = Date.now(), r = await userFromTok(b.tok); accrue(r, now);
     if (!okRid(b.rid)) throw new Err('Jugada no válida.', 'bad');
-    const e = (r.esc && r.esc.rid === b.rid) ? r.esc : null, age = e ? Date.now() - e.ts : 1e12;
+    const e = (r.esc && r.esc.rid === b.rid) ? r.esc : null, age = e ? now - e.ts : 1e12;
     if (e && age < BET_CLAIM_MS) { await saveRec(r); throw Object.assign(new Err('La carrera aún no termina.', 'bad'), { st: view(r) }); }
-    const key = 'pz:' + r.aid, keep = [], mine = [];
-    for (let i = 0; i < 40; i++) { const x = await db('LPOP', key); if (!x) break; let it = null; try { it = JSON.parse(x); } catch (er) {} if (it && it.rid === b.rid) mine.push(it); else if (it) keep.push(x); }
-    for (const x of keep) await db('RPUSH', key, x);
-    const out = { m: 0, got: [], lost: [], back: false };
-    if (e && (mine.length || age >= BET_NOPAY_MS)) {   /* recupera su propia apuesta solo si ya le pagaron (o pasaron 25 min sin que nadie la pague) */
+    const lc = (r.lc && r.lc.rid === b.rid) ? r.lc : null, own = e || (lc && lc.e);
+    const out = lc ? { m: lc.m, got: lc.got, lost: lc.lost, back: !!lc.back, n: lc.n } : { m: 0, got: [], lost: [], back: false, n: 0 };
+    if (!own) { await saveRec(r); return { ok: false, wait: false, res: out, st: view(r) }; }
+    const mine = await betPop(r, b.rid, true), recs = [r];
+    for (const it of mine) betTake(r, it, own, out);
+    if (Array.isArray(b.from)) for (const aid of b.from.slice(0, 7)) {
+      if (typeof aid !== 'string' || !/^[A-Za-z0-9_-]{4,16}$/.test(aid) || aid === r.aid) continue;
+      const vu = await db('GET', 'a:' + aid), v = vu ? await loadRec(vu) : null;
+      if (!v || !v.esc || v.esc.rid !== b.rid || v.esc.k !== own.k || !(v.off || now - (v.seen || 0) > 25000)) continue;
+      betTake(r, v.esc.k === 'm' ? { k: 'm', a: v.esc.a } : { k: 'p', l: v.esc.l }, own, out);
+      if (v.esc.k === 'm') v.money += Math.max(0, v.esc.a - own.a);
+      v.lp = { rid: b.rid, a: v.esc.k === 'm' ? Math.min(v.esc.a, own.a) : 0 }; v.esc = null; recs.push(v);
+    }
+    if (e && (out.n > 0 || age >= BET_NOPAY_MS)) {   /* recupera su propia apuesta cuando ya le pagaron (o pasaron 25 min sin que nadie la pague) */
       r.esc = null; out.back = true;
       if (e.k === 'm') r.money += e.a; else if (!betPlace(r, e.l, e.s)) out.lost.push(e.l);
-      await db('DEL', 'bl:' + b.rid + ':' + r.aid);
     }
-    for (const it of mine) {
-      if (it.k === 'm') { r.money = Math.min(MAXM, r.money + it.a); out.m += it.a; }
-      else if (betPlace(r, it.l)) out.got.push(it.l); else out.lost.push(it.l);
-    }
-    await saveRec(r); return { ok: out.back || mine.length > 0, wait: !!e && !out.back, res: out, st: view(r) };
+    r.lc = { rid: b.rid, m: out.m, got: out.got, lost: out.lost, back: out.back ? 1 : 0, n: out.n, e: { k: own.k, a: own.a || 0 } };
+    try { await saveRec(...recs); } catch (er) { await betUnpop(r, mine); throw er; }
+    if (out.back && e) await db('DEL', 'bl:' + b.rid + ':' + r.aid);
+    await betExcess(mine, own);
+    return { ok: out.back || out.n > 0, wait: !!r.esc, res: out, st: view(r) };
   },
   async clear(b) { const r = await userFromTok(b.tok); accrue(r, Date.now()); r.slots = emptySlots(); await saveRec(r); return { st: view(r) }; },
   /* "Reiniciar todo" ya no existe para los jugadores: solo el admin reinicia cuentas (aclear) */
@@ -732,10 +790,12 @@ module.exports = async (req, res) => {
   const fn = actions[b.a];
   if (!fn) return res.status(400).json({ err: 'Acción desconocida' });
   try {
-    const out = await fn(b);
+    let out;
+    for (let n = 0; ; n++) { try { out = await fn(b); break; } catch (e) { if (!(e instanceof Conflict) || n >= 7) throw e; await new Promise(z => setTimeout(z, 12 + Math.random() * 40 * (n + 1))); } }
     if (out && (b.a === 'login' || b.a === 'register' || b.a === 'resume')) { const ic = await turnIce(); if (ic) out.ice = ic; }
     res.status(200).json(out);
   } catch (e) {
+    if (e instanceof Conflict) return res.status(200).json({ err: 'El servidor está ocupado, intenta de nuevo.', code: 'net' });
     if (e instanceof Err) return res.status(e.code === 'auth' ? 401 : 200).json({ err: e.message, code: e.code, st: e.st });
     console.error(e);
     res.status(500).json({ err: 'Error del servidor. Intenta de nuevo.', code: 'srv' });
