@@ -1,7 +1,7 @@
 {
   "headers": [
     {
-      "source": "/(data\\.[a-z0-9]+\\.js)",
+      "source": "/(.+\\.[0-9a-f]+\\.(?:js|css))",
       "headers": [
         {
           "key": "Cache-Control",
