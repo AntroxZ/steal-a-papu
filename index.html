@@ -4431,7 +4431,7 @@ function obStart(){
   try{mkPre();mkTL(-1)}catch(e){}obPanel(null);obClearLevel();OB.rd=1;OB.t=0;OB.t0=0;OB.fn=0;OB.qn=0;OB.endT=0;OB.elim=[];OB.spec=null;OB.lim=150;OB.shk=0;
   scene.fog.near=170;scene.fog.far=650;
   obBuildLevel();obFxInit();
-  OB.pod=null;OB.zm=1;OB.spec=0;OB.spt=null;OB.tierOff=(Math.random()*7)|0;obMakePlayers();   /* jugadores nuevos: nada de estado viejo (podio, eliminado, baile...) */
+  OB.pod=null;OB.zm=1;OB.spec=0;OB.spw=0;OB.spt=null;OB.tierOff=(Math.random()*7)|0;obMakePlayers();   /* jugadores nuevos: nada de estado viejo (podio, eliminado, baile...) */
   const lanes=[-14,-10,-6,-2,2,6,10,14];{const rr=OB.mp?obRng((OB.seed|0)+7):Math.random;for(let k=7;k>0;k--){const j=(rr()*(k+1))|0;[lanes[k],lanes[j]]=[lanes[j],lanes[k]]}}
   OB.P.forEach((p,i)=>{p.fin=0;p.q=0;p.out=0;p.cp=0;p.respT=0;p.inv=0;p.cd=0;p.blink=0;p.stg=0;p.hitFx=0;p.a.g.visible=true;p.sh.visible=true;p.a.mode='ground';p.a.fg.rotation.x=0;
     obPlace(p,lanes[p.sl],0,-6-((p.sl*7)%3)*.6,0);p.ai.nav=0;p.ai.dx=null;p.ai.lx=p.x;p.ai.lz=p.z;p.ai.stuck=0;p.ai.wait=0;if(!p.isMe){const T=OB.tiers[(p.sl-1+OB.tierOff)%OB.tiers.length],r=Math.random();p.ai.tier=T;if(T==='bad'){p.spd=OB_RUN*(.62+r*.12);p.ai.skill=.3+Math.random()*.15}else if(T==='mid'){p.spd=OB_RUN*(.8+r*.08);p.ai.skill=.6+Math.random()*.15}else{p.spd=OB_RUN*(.95+r*.07);p.ai.skill=.92+Math.random()*.08}p.ai.lat=(Math.random()-.5)*3*(1.9-p.ai.skill)}else{p.spd=OB_RUN}});
@@ -4461,7 +4461,7 @@ function obSim(h){
     if(OB.mp&&obRemote(p)){obPup(p,h);continue}
     if(!run&&OB.st!=='r2win'&&OB.st!=='end2'){inp={mx:0,mz:0,jump:0,grab:0};if(p.isMe){OB.jp=0}}
     else if(p.isMe&&!OB.spec){inp=obInput(p)}else{inp=obAI(p,h)}
-    if(p.isMe&&p.out)inp={mx:0,mz:0,jump:0,grab:0};
+    if(p.isMe&&(p.out||OB.pause))inp={mx:0,mz:0,jump:0,grab:0};
     obStep(p,h,inp)}
   if(OB.mp)obMpTick(h);
   if(OB.rd===2)obR2Tick(h);else obR1Tick(h)}
@@ -4493,11 +4493,12 @@ function obResTick(dt){
     OB.P.forEach(p=>{if(p.q&&!p.out){p.cel=1;p.dn=null;p.a.mode='dance';p.a.di=obCelI();p.a.dS=performance.now();p.vx=p.vz=0;obFx(p.x,p.y+3,p.z,'rain',30)}});OB.celT=0;
     if(me.q){obMsg('¡Clasificados!','Preparando la gran final…',3400,'#7dff7a')}
     else{obResPanel()}}
-  if(OB.resPh===2&&me.q){OB.celT+=dt;if(OB.celT>3.2&&OB.st==='res1'){OB.resPh=3;obStartR2()}}}
+  /* en linea la final arranca para todos al mismo tiempo: los eliminados la ven de fondo aunque no cierren su aviso (si el anfitrion quedaba eliminado, la final se congelaba para los demas) */
+  if(OB.resPh===2&&(me.q||OB.mp)){OB.celT+=dt;if(OB.celT>3.2&&OB.st==='res1'){OB.resPh=3;if(me.q)obStartR2();else{OB.spec=1;const w=OB.spw;obStartR2();if(!w)obResPanel()}}}}
 function obResPanel(){
   ctlCss();const I=CTL_IMG,W=I.elW,H=I.elH,z=(y0,y1,id,l)=>'<button class="cb" id="'+id+'" aria-label="'+l+'" style="left:'+(137/W*100)+'%;top:'+(y0/H*100)+'%;width:'+(798/W*100)+'%;height:'+((y1-y0)/H*100)+'%"></button>';
   obPanel('<img class="cimg" alt="Eliminado" draggable="false" src="'+I.el+'">'+z(355,497,'obB1','Ver la final')+z(517,657,'obB3','Reintentar')+z(680,822,'obB2','Salir'),'ci el');
-  $('obB1').onclick=()=>{OB.spec=1;obStartR2()};$('obB3').onclick=()=>{if(OB.mp){obExit();toast('Vuelve a entrar al círculo para otra partida');return}obStart()};$('obB2').onclick=()=>obExit()}
+  $('obB1').onclick=()=>{if(OB.mp){OB.spw=1;obPanel(null);if(OB.rd!==2)obMsg('La final empieza en un momento…','',2200,'#ffe14a');return}OB.spec=1;obStartR2()};$('obB3').onclick=()=>{if(OB.mp){obExit();toast('Vuelve a entrar al círculo para otra partida');return}obStart()};$('obB2').onclick=()=>obExit()}
 /* foto de la skin (la misma de la tienda) */
 function obSkinPic(k){OB.pics=OB.pics||{};if(OB.pics[k]!=null)return OB.pics[k];let u='';try{initThumbs();const o=thS[k];if(o&&thR){o.m.rotation.y=0;thR.render(o.sc,o.cm);const c=document.createElement('canvas');c.width=180;c.height=230;c.getContext('2d').drawImage(thR.domElement,0,0,180,230);u=c.toDataURL('image/png')}}catch(e){}OB.pics[k]=u;return u}
 function obEsc2(s){return String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]))}
@@ -4566,7 +4567,7 @@ function obCam(dt){
 function obTick(now,dt){
   if(OB.st==='menu'||!OB.L||!OB.P||!OB.P.length){if(OB.sc&&OB.P&&OB.P.length&&OB.L)obCam(dt);return}
   dt=Math.min(dt,.05);
-  if(OB.pause){obCam(0);return}
+  if(OB.pause&&!OB.mp){obCam(0);return}   /* en linea la pausa no detiene la partida de los demas (el anfitrion lleva los bots) */
   /* cuenta regresiva */
   if(OB.st==='intro'){OB.zm=1;OB.stT+=dt;if(OB.stT>2.4){OB.st='count';OB.stT=0;OB.cdN=3;obCd(3);mkTL(1);mkStart(.44);obMsg('')}}
   else if(OB.st==='count'){OB.stT+=dt;if(OB.stT>=1){OB.stT=0;OB.cdN--;if(OB.cdN>0){obCd(OB.cdN);mkTL(4-OB.cdN)}else{obCd('¡YA!');mkTL(4);setTimeout(()=>mkTL(-1),1100);OB.st=OB.rd===1?'run':'r2run';OB.t0=OB.t;if(OB.rd===1){OB.L.gateS.off=true;OB.L.gate.visible=false}else obR2Go()}}}
@@ -4675,7 +4676,7 @@ function obEndR2(w){
 /* podio: 1.º, 2.º y 3.º sobre bloques; el campeón baila */
 function obPodium(w){
   const order=[w].concat(OB.elim.slice().reverse().filter(p=>p!==w)).filter(Boolean).slice(0,3);
-  OB.st='podium';const c={x:0,y:34,z:0};OB.pod={c,a:0};OB.spec=0;OB.zm=1;
+  OB.st='podium';if(OB.mp)obPanel(null);const c={x:0,y:34,z:0};OB.pod={c,a:0};OB.spec=0;OB.zm=1;
   const mk=(g,col,x,y,z)=>{const m=obMesh(g,new THREE.MeshBasicMaterial({color:col}),x,y,z);obAdd(m);return m};
   mk(new THREE.CylinderGeometry(9,7.5,1.2,28),0x6a4de0,c.x,c.y-.6,c.z);
   const hs=[2.4,1.6,1.1],xs=[0,-3.3,3.3],cols=[0xe8a200,0x8a9bc0,0xb4601f];
@@ -4838,7 +4839,9 @@ const OBS_ST=['run','stun','lie','get','dive','slide','grab','held','fin'];
 function obMe(){return{pid:NET.pid,name:String(userName||'Jugador').slice(0,14),skin:curSkin|0}}
 function obSend(m){if(!NET.on||!OB.mp)return;m.t='ob';m.s=OB.mp.sid;try{emit(m)}catch(e){}}
 function obAlive(){const mp=OB.mp;return mp?mp.list.filter(h=>h.pid===NET.pid||(NET.players[h.pid]&&!mp.gone[h.pid])):[]}
-function obHost(){if(!OB.mp)return true;const a=obAlive().map(h=>h.pid).sort((x,y)=>x-y);return !a.length||a[0]===NET.pid}
+/* lleva los bots el de menor numero que tenga el juego a la vista (si lo minimiza, lo toma el siguiente) */
+function obHost(){if(!OB.mp)return true;const h=OB.mp.hid||{};let a=obAlive().map(h=>h.pid);const v=a.filter(p=>!h[p]);if(v.length)a=v;a.sort((x,y)=>x-y);return !a.length||a[0]===NET.pid}
+document.addEventListener('visibilitychange',()=>{const mp=OB.mp;if(!mp||!mp.list)return;mp.hid=mp.hid||{};if(document.hidden)mp.hid[NET.pid]=1;else delete mp.hid[NET.pid];obSend({k:'hid',v:document.hidden?1:0})});
 function obRemote(p){return !!OB.mp&&!p.isMe&&(!!p.pup||(!!p.bot&&!obHost()))}
 function obBySl(sl){return OB.P?OB.P.find(p=>p.sl===sl):null}
 function obFinishP(p){
@@ -4874,9 +4877,11 @@ function obMakePlayersMP(){
   const me=obNewP(0,list[meI].skin,list[meI].name,true);me.sl=meI;OB.P.push(me);
   list.forEach((h,i)=>{if(i===meI)return;const p=obNewP(OB.P.length,h.skin,h.name,false);p.sl=i;p.pid=h.pid;p.pup=1;OB.P.push(p)});
   for(let s=list.length;s<8;s++){const p=obNewP(OB.P.length,sk[(s-list.length)%sk.length],nm[(s-list.length)%nm.length],false);p.sl=s;p.bot=1;OB.P.push(p)}}
+/* todos arrancan con el reloj de los obstaculos en cero: giran igual en todas las pantallas */
+function obMpGo(){OB.t=0;OB.t0=0;OB.st='intro';OB.stT=0;if(OB.mp)OB.mp.off=0}
 function obMpReady(){
   const mp=OB.mp;mp.rdy[NET.pid]=1;obSend({k:'rdy'});
-  setTimeout(()=>{if(OB.mp===mp&&OB.st==='wait'){OB.st='intro';OB.stT=0}},8000)}
+  setTimeout(()=>{if(OB.mp===mp&&OB.st==='wait')obMpGo()},8000)}
 /* ---------- jugadores remotos: se interpolan hacia el ultimo estado recibido ---------- */
 function obPup(p,h){
   const t=p.net;if(!t)return;
@@ -4894,11 +4899,13 @@ function obMpTick(h){
   const mp=OB.mp;if(!mp)return;
   mp.acc=(mp.acc||0)+h;
   if(mp.acc>=1/15){mp.acc=0;const L=[],pk=p=>{const r=v=>+v.toFixed(2);return[p.sl,r(p.x),r(p.y),r(p.z),r(p.yaw),r(p.vx),r(p.vy),r(p.vz),Math.max(0,OBS_ST.indexOf(p.st)),p.gr?1:0,p.out?1:0,p.respT>0?1:0,p.dn==null?-1:p.dn]};
-    L.push(pk(OB.P[0]));if(obHost())OB.P.forEach(p=>{if(p.bot&&!p.pup)L.push(pk(p))});obSend({k:'s',L})}
+    L.push(pk(OB.P[0]));if(obHost())OB.P.forEach(p=>{if(p.bot&&!p.pup)L.push(pk(p))});obSend(obHost()?{k:'s',L,T:+OB.t.toFixed(3),R:OB.rd}:{k:'s',L})}
+  /* reloj comun: el de quien lleva los bots. Si tu equipo se atrasa (o adelanta) se ajusta poco a poco */
+  if(mp.off&&!obHost()){const a=Math.abs(mp.off);if(a>1.5){OB.t+=mp.off;OB.t0+=mp.off;mp.off=0}else{const q=Math.max(-h*.35,Math.min(h*.35,mp.off*h*3));OB.t+=q;mp.off-=q}}
   mp.chk=(mp.chk||0)+h;
   if(mp.chk>1){mp.chk=0;
     OB.P.forEach(p=>{if(p.pup&&!NET.players[p.pid]&&!mp.gone[p.pid]){mp.gone[p.pid]=1;p.pup=0;p.bot=1;p.net=null;try{toast(p.name+' salió de la partida')}catch(e){}}});
-    if(OB.st==='wait'&&obHost()&&obAlive().every(x=>mp.rdy[x.pid])){obSend({k:'go'});OB.st='intro';OB.stT=0}}
+    if(OB.st==='wait'&&obHost()&&obAlive().every(x=>mp.rdy[x.pid])){obSend({k:'go'});obMpGo()}}
   if(mp.pend.length&&OB.rd===2&&OB.A){const q=mp.pend.splice(0);q.forEach(([pid,m])=>obNetIn(pid,m))}}
 function obMpLeave(){
   if(OB.mp){try{obSend({k:'lv'})}catch(e){}}
@@ -4916,8 +4923,10 @@ function obNetIn(pid,m){
   const mp=OB.mp;if(!mp)return;
   switch(m.k){
     case 'rdy':mp.rdy[pid]=1;break;
-    case 'go':if(OB.st==='wait'){OB.st='intro';OB.stT=0}break;
+    case 'hid':mp.hid=mp.hid||{};if(m.v)mp.hid[pid]=1;else delete mp.hid[pid];break;
+    case 'go':if(OB.st==='wait')obMpGo();break;
     case 's':{if(!Array.isArray(m.L)||!OB.P)break;const now=performance.now();
+      if(isFinite(m.T)&&m.T!=null&&m.R===OB.rd&&!obHost()&&OB.st!=='wait'){const l=Math.min(.2,(NET.rtt||60)/2000),d=m.T+l-OB.t;mp.off=mp.off?mp.off*.7+d*.3:d;if(Math.abs(mp.off)<.03)mp.off=0}
       m.L.forEach(a=>{const p=obBySl(a[0]);if(!p||p.isMe||!obRemote(p))return;
         if(p.pup&&p.pid!==pid)return;
         const n=p.net;p.net={x:a[1],y:a[2],z:a[3],yaw:a[4],vx:a[5],vy:a[6],vz:a[7],st:OBS_ST[a[8]]||'run',gr:a[9],out:a[10],rs:a[11],dn:a[12]<0?null:a[12],at:now};
@@ -13000,7 +13009,7 @@ function fnApply(i,r,fromMe){
   else{S.combo=0;n.st=2;S.sing=0;H[n.who]-=.045;S.score=Math.max(0,S.score-10)}
   H[n.who]=Math.max(0,Math.min(2,H[n.who]));
   if(n.who===M.me){fnOnMine(n,r)}else{fnOnOpp(n,r)}
-  if(H[n.who]<=0)fnKO(n.who)}
+  if(H[n.who]<=0&&(!M.vs||n.who===M.me))fnKO(n.who)}   /* en linea cada quien decide solo por su propia vida; asi las dos pantallas dan el mismo ganador */
 /* ---------- interfaz: menu previo, configuracion, resultados ---------- */
 function fnCss(){if(document.getElementById('fnCss'))return;const s=document.createElement('style');s.id='fnCss';s.textContent=`
 #fnRes{align-items:flex-end!important}
@@ -13213,25 +13222,49 @@ function fnCheckGo(){const mp=FN.mp;if(!mp||FN.st!=='menu')return;if(!fnIsHost()
   if(mp.list.every(p=>mp.rdy[p.pid]||mp.gone[p.pid])&&!mp.started){mp.started=1;const seed=(Math.random()*1e6)|0;fnSend({k:'go',d:FN.dif,seed,g:FN.sg|0});fnStart(FN.dif,seed,1,FN.sg|0)}}
 function fnNet(pid,m){
   if(m.k==='join'){
-    if(FN.lobby&&!FN.lobby.done&&m.pad===FN.lobby.pad){FN.lobby.j[pid]=m.i;if(m.s==='-')fnSend({k:'join',pad:m.pad,i:fnMeInfo(),s:'-'})}
+    if(FN.lobby&&!FN.lobby.done&&m.pad===FN.lobby.pad){const nw=!FN.lobby.j[pid];FN.lobby.j[pid]=m.i;if(nw)fnSend({k:'join',pad:m.pad,i:fnMeInfo(),s:'-'})}
+    /* ya estabas en el menu (contra el bot) y llego alguien: se arma el duelo */
+    else if(FN.on&&FN.st==='menu'&&!FN.mp&&m.pad===FN.pad){const L=FN.lobby={pad:m.pad,j:{},done:0};L.j[NET.pid]=fnMeInfo();L.j[pid]=m.i;fnSend({k:'join',pad:m.pad,i:fnMeInfo(),s:'-'});toast('¡Llegó un rival!');fnMenuRefresh();
+      setTimeout(()=>{if(FN.lobby===L&&!L.done)fnPair(L)},1500);setTimeout(()=>{if(FN.lobby===L&&!L.done){L.done=1;FN.lobby=null;fnMenuRefresh()}},4200)}
     else if(!FN.on&&!RC.on&&!RC.loading){try{const S=arcState();if(!held&&mode!=='slam'&&S.out[m.pad]&&S.out[m.pad].me&&S.out[m.pad].p.indexOf(pid)>=0&&performance.now()>ARC.cool&&ARC.G[m.pad].id==='rap'){ARC.cool=performance.now()+2500;fnEnter(m.pad)}}catch(e){}}
     return}
   if(m.k==='open'){const L=FN.lobby;if(L&&!L.done&&m.pad===L.pad&&Array.isArray(m.list)&&m.list.some(p=>p.pid===NET.pid))fnSession(m.sid,m.list.slice(0,2));return}
   const mp=FN.mp;if(!mp||m.s!==mp.sid)return;
   switch(m.k){
     case 'dif':if(FN.st==='menu'&&!fnIsHost()){FN.dif=m.d|0;mp.dvDone=1;fnMenuRefresh()}break
-    case 'dv':if(FN.st==='menu'){mp.dv[pid]=m.d|0;fnDvCheck();fnMenuRefresh()}break
-    case 'rdy':mp.rdy[pid]=1;fnCheckGo();break
+    /* si el rival ya va en la revancha y tu sigues viendo el resultado, su voto y su listo se guardan para cuando vuelvas */
+    case 'dv':if(FN.st==='menu'){mp.dv[pid]=m.d|0;fnDvCheck();fnMenuRefresh()}else{mp.nx=mp.nx||{};mp.nx.dv=m.d|0}break
+    case 'rdy':if(FN.st==='menu'){mp.rdy[pid]=1;fnCheckGo()}else{mp.nx=mp.nx||{};mp.nx.rdy=1}break
     case 'sg':if(FN.st==='menu'&&!fnIsHost()){FN.sg=m.g|0;fnMenuRefresh()}break
     case 'go':if(FN.st==='menu'&&!mp.started){mp.started=1;fnStart(m.d|0,m.seed|0,0,m.g|0)}break
-    case 'n':{if(FN.st==='play'||FN.st==='cd'){const M=FN.m,n=M&&M.notes[m.i|0];if(n&&n.who!==M.me&&n.res==null)fnApply(n.i,Math.max(0,Math.min(4,m.r|0)))}break}
+    case 'n':{const M=FN.m;if(M&&!M.end)(M.q=M.q||[]).push([m.i|0,Math.max(0,Math.min(4,m.r|0)),m.p,m.h])}break
+    case 'st':{const M=FN.m;if(M&&!M.end&&!M.opA&&!(M.q&&M.q.length)){fnOppNum(m.p,m.h)}}break
+    case 'e':{const M=FN.m;if(M&&!M.end){M.opA=m.a;fnFin()}}break
+    case 'ko':{const M=FN.m;if(!M||M.end)break;fnOppSet(m.a);const t=+m.t||0;if(M.koT!=null){const yo=M.koT<t||(M.koT===t&&M.me===1);fnEnd(yo?1-M.me:M.me,'')}else fnEnd(M.me,'')}break
+    case 'ld':{const M=FN.m;if(M){M.ldOp=1;fnLd()}}break
+    case 't0':{const M=FN.m;if(M){M.t0=1;fnLd()}}break
     case 'k':{const M=FN.m;if(M){const S=M.side[1-M.me];S.pr[m.l&3]=m.d?1:0}break}
     case 'em':if(FN.sc&&FN.sc.podium&&FN.sc.podium.win!==FN.m.me)fnPodDance((m.d|0)<0?null:(m.d|0),true);break
     case 'q':fnOppLeft(pid);break
   }}
+/* ---- marcador en linea: cada jugador es dueño de su propio puntaje y de su vida, y se los manda al otro ---- */
+const fnPack=()=>{const M=FN.m,S=M.side[M.me];return[S.score|0,+M.hp[M.me].toFixed(3),S.combo|0,S.max|0,S.r.slice(),S.tot|0,S.hit|0]};
+function fnSendN(i,r){const M=FN.m,S=M.side[M.me];M.stS=S.score;M.stT=performance.now();fnSend({k:'n',i,r,p:S.score|0,h:+M.hp[M.me].toFixed(3)})}
+function fnOppNum(s,h){const M=FN.m,o=1-M.me;if(isFinite(s)&&s!=null)M.side[o].score=Math.max(0,Math.min(1e7,+s));if(isFinite(h)&&h!=null)M.hp[o]=Math.max(0,Math.min(2,+h))}
+function fnOppSet(a){if(!Array.isArray(a))return;const M=FN.m,S=M.side[1-M.me],n=v=>Math.max(0,Math.min(1e7,+v||0));fnOppNum(a[0],a[1]);S.combo=n(a[2]);S.max=n(a[3]);if(Array.isArray(a[4])&&a[4].length===5)S.r=a[4].map(n);S.tot=n(a[5]);S.hit=n(a[6])}
+/* notas del rival: se aplican cuando pasan por la linea en tu pantalla */
+function fnQueue(t,all){const M=FN.m,Q=M.q;if(!Q)return;while(Q.length){const q=Q[0],n=M.notes[q[0]];if(n&&!all&&n.t>t+.05)break;Q.shift();if(n&&n.who!==M.me&&n.res==null){fnApply(n.i,q[1]);if(FN.m!==M||M.end)return}fnOppNum(q[2],q[3])}}
+/* fin de la cancion en linea: se espera el marcador final del rival y los dos equipos comparan los mismos numeros */
+function fnFin(){const M=FN.m;if(!M||M.end||!M.finS)return;const op=FN.mp&&FN.mp.list.find(p=>p.pid!==NET.pid),gone=!op||FN.mp.gone[op.pid];
+  if(!M.opA&&!gone&&performance.now()-M.finS<12000){M.wtx='ESPERANDO A '+String(op.name||'TU RIVAL').toUpperCase()+'…';return}
+  M.wtx='';fnQueue(0,true);if(M.end)return;if(M.opA)fnOppSet(M.opA);const a=M.side[0].score,b=M.side[1].score,h=M.hp;
+  fnEnd(a>b?0:b>a?1:h[0]>h[1]+.002?0:h[1]>h[0]+.002?1:0,'Fin de la canción · gana quien acierta mejor')}
+/* arranque parejo: empieza hasta que los dos cargaron */
+function fnLd(){const M=FN.m;if(!M||!M.go||FN.st!=='load')return;if(M.me===0){if(M.ldOp){fnSend({k:'t0'});const g=M.go;M.go=null;g()}}else if(M.t0){const g=M.go;M.go=null;g()}}
 function fnNetLeft(pid){const mp=FN.mp;if(mp&&mp.list.some(p=>p.pid===pid))fnOppLeft(pid)}
 function fnOppLeft(pid){const mp=FN.mp;if(!mp||mp.gone[pid])return;mp.gone[pid]=1;
   if(FN.st==='play'||FN.st==='cd'){FN.m.forfeit=1;fnEnd(FN.m.me,'¡Tu rival se fue!')}
+  else if(FN.st==='load'){FN.m.vs=false;FN.mp=null;toast('Tu rival salió: juegas contra un bot');if(FN.m.go){const g=FN.m.go;FN.m.go=null;g()}}
   else if(FN.st==='menu'){FN.mp=null;toast('Tu rival salió: juegas contra un bot');fnMenuRefresh()}}
 /* ---------- iniciar la partida ---------- */
 function fnBalance(notes,seed){
@@ -13256,10 +13289,11 @@ function fnStart(dif,seed,isHost,sg){
   const go=()=>{if(FN.st!=='load')return;const C=FNA.ctx,S=FN.song={t0:C.currentTime+.6+4*FN_BEAT,steps:FN_BEATS*4+16,nextStep:0,oi:0,oppNotes:FN.m.opp};
     if(FN.sg===1)fnPkPlay(S);FN.songT=-4*FN_BEAT-.6;FN.st='cd';document.body.classList.add('fnPl');FN.cdN=-1;FN.lastBeat=-9};
   const cv=$('fnCv');cv.style.display='block';fnResize();
-  if(FN.sg===1&&!PKB.buf)fnPkLoad(go);else go()}
+  const go1=()=>{const M=FN.m;if(!M||FN.st!=='load')return;if(!M.vs){go();return}M.go=go;fnSend({k:'ld'});fnLd();setTimeout(()=>{if(FN.m===M&&M.go){const g=M.go;M.go=null;g()}},14000)};
+  if(FN.sg===1&&!PKB.buf)fnPkLoad(go1);else go1()}
 function fnSongT(){const C=FNA.ctx;return C&&FN.song?C.currentTime-FN.song.t0-((C.outputLatency||C.baseLatency||0))*.5:(FN.songT||0)}
 /* ---------- fin de la partida ---------- */
-function fnKO(who){const M=FN.m;if(!M||M.end)return;fnEnd(1-who,'')}
+function fnKO(who){const M=FN.m;if(!M||M.end)return;if(M.vs&&who===M.me){if(M.koT==null){M.koT=+fnSongT().toFixed(3);M.koW=performance.now()+450;fnSend({k:'ko',t:M.koT,a:fnPack()})}return}fnEnd(1-who,'')}   /* en linea espera un instante: si los dos caen casi juntos, pierde quien cayo primero */
 function fnEnd(winRole,why){
   const M=FN.m;if(!M||M.end)return;M.end=1;FN.st='res';document.body.classList.remove('fnPl');M.winner=winRole;M.why=why||'';
   const names=[0,1].map(r=>r===M.me?(userName||'Tú'):M.oppInfo.name),won=winRole===M.me,skins=[0,1].map(r=>r===M.me?(curSkin|0):(M.oppInfo.skin|0));
@@ -13284,7 +13318,9 @@ function fnStopMusic(){FN.song=null;try{if(FN.pkSrc){FN.pkSrc.stop(FNA.ctx.curre
 function fnBackToMenu(){
   try{cam.clearViewOffset();cam.updateProjectionMatrix()}catch(e){}
   const r=$('fnRes');if(r)r.style.display='none';fnClearScene(true);FN.st='menu';FN.m=null;
-  if(FN.mp){FN.mp.rdy={};FN.mp.started=0}
+  if(FN.mp){const mp=FN.mp,op=mp.list.find(p=>p.pid!==NET.pid),nx=mp.nx||{};
+    if(!op||mp.gone[op.pid]||!NET.players[op.pid]){FN.mp=null;toast('Tu rival ya se fue: juegas contra un bot')}
+    else{mp.rdy={};mp.dv={};mp.dvEnd=0;mp.dvDone=0;mp.started=0;clearInterval(mp.dvT);mp.nx=null;if(nx.dv!=null)mp.dv[op.pid]=nx.dv;if(nx.rdy)mp.rdy[op.pid]=1}}
   const cv=$('fnCv');if(cv)cv.style.display='none';fnMenu()}
 /* ---------- escenario 3D (camara fija, estilo escenario 2D con elementos 3D) ---------- */
 const FN_OX=26000,FN_OZ=26000;
@@ -13478,7 +13514,7 @@ function fnPress(l){
   const M=FN.m;if(!M)return;const S=M.side[M.me];S.pr[l]=1;if(M.vs)fnSend({k:'k',l,d:1});
   if(FN.st!=='play')return;const t=fnSongT()+(FN.cfg.off||0)/1000,L=M.mine;let best=null,bd=1e9;
   for(let i=M.pm;i<L.length;i++){const n=L[i];if(n.t>t+FN_WIN[3]+.01)break;if(n.lane!==l||n.res!=null)continue;const d=Math.abs(n.t-t);if(d<bd){bd=d;best=n}}
-  if(best&&bd<=FN_WIN[3]){const r=bd<=FN_WIN[0]?0:bd<=FN_WIN[1]?1:bd<=FN_WIN[2]?2:3;fnApply(best.i,r);if(M.vs)fnSend({k:'n',i:best.i,r});if(best.len>0)M.hold[l]=best}}
+  if(best&&bd<=FN_WIN[3]){const r=bd<=FN_WIN[0]?0:bd<=FN_WIN[1]?1:bd<=FN_WIN[2]?2:3;fnApply(best.i,r);if(M.vs)fnSendN(best.i,r);if(best.len>0)M.hold[l]=best}}
 function fnRelease(l){const M=FN.m;if(!M)return;M.side[M.me].pr[l]=0;if(M.vs)fnSend({k:'k',l,d:0});
   const h=M.hold[l];if(h&&h.st===3){const t=fnSongT();if(t<h.t+h.len-.12){h.st=1;h.drop=1;M.hold[l]=null}}}
 /* resultado de mis notas / de las del rival: efectos */
@@ -13504,12 +13540,12 @@ function fnTick(now,dt){
     const L=M.mine;
     while(M.pm<L.length&&L[M.pm].res!=null&&L[M.pm].t+L[M.pm].len<t-.4)M.pm++;
     {const O=M.opp;while(M.po0<O.length&&O[M.po0].res!=null&&O[M.po0].t+O[M.po0].len<t-.4)M.po0++}
-    const tj=t+(FN.cfg.off||0)/1000;for(let i=M.pm;i<L.length;i++){const n=L[i];if(n.t>tj-FN_WIN[3])break;if(n.res==null){fnApply(n.i,4);if(M.vs)fnSend({k:'n',i:n.i,r:4})}}
+    const tj=t+(FN.cfg.off||0)/1000;for(let i=M.pm;i<L.length;i++){const n=L[i];if(n.t>tj-FN_WIN[3])break;if(n.res==null){fnApply(n.i,4);if(M.vs)fnSendN(n.i,4)}}
     for(let l=0;l<4;l++){const h=M.hold[l];if(!h)continue;
       if(h.st!==3){M.hold[l]=null;continue}
       if(!M.kd[l]){if(t<h.t+h.len-.12){h.st=1;h.drop=1}M.hold[l]=null;continue}
-      const S=M.side[M.me];S.score+=Math.round(dt*110);S.sing=1;S.lastT=now;S.cf[l]=1;M.hp[M.me]=Math.min(2,M.hp[M.me]+dt*.03);
-      if(t>=h.t+h.len-.03){h.st=1;M.hold[l]=null;S.score+=50}}
+      const S=M.side[M.me];{const q=Math.min(Math.round(h.len*110),Math.round(Math.max(0,t-h.t)*110)),d=q-(h.pts||0);if(d>0){h.pts=q;S.score+=d}}S.sing=1;S.lastT=now;S.cf[l]=1;M.hp[M.me]=Math.min(2,M.hp[M.me]+dt*.03);
+      if(t>=h.t+h.len-.03){h.st=1;M.hold[l]=null;S.score+=50+Math.max(0,Math.round(h.len*110)-(h.pts||0))}}
     /* rival: bot o mensajes de la red */
     if(!M.vs&&FN.st==='play'){const D=FN_DIF[M.dif],O=M.opp;
       while(M.po<O.length){const n=O[M.po];if(!n.bj){n.bj=(M.bot()+M.bot()+M.bot()-1.5)*D.jit*2}
@@ -13519,7 +13555,10 @@ function fnTick(now,dt){
     /* sostenidas del rival (visual) */
     for(let i=0;i<M.opp.length;i++){const n=M.opp[i];if(n.t>t+.2)break;if(n.st===3&&t>=n.t+n.len)n.st=1}
     /* fin de la cancion */
-    if(FN.st==='play'&&t>FN_BEATS*FN_BEAT+1.2&&!M.end){const A=M.side[M.me],B=M.side[1-M.me];{const pa=A.score,pb=B.score;fnEnd(pa>pb?M.me:pb>pa?1-M.me:(M.hp[M.me]>=M.hp[1-M.me]?M.me:1-M.me),'Fin de la canción · gana quien acierta mejor')}}
+    if(M.vs){fnQueue(t);if(FN.m!==M||M.end){fnCamera(now,dt);fnDraw(now);return}const S=M.side[M.me];if(S.score!==M.stS&&now-(M.stT||0)>280){M.stS=S.score;M.stT=now;fnSend({k:'st',p:S.score|0,h:+M.hp[M.me].toFixed(3)})}
+      if(M.koW&&now>M.koW&&!M.end)fnEnd(1-M.me,'');else if(M.finS)fnFin();if(M.end){fnCamera(now,dt);fnDraw(now);return}}
+    if(FN.st==='play'&&M.vs&&t>FN_BEATS*FN_BEAT+1.2&&!M.end&&!M.finS&&M.koT==null){M.finS=now;fnSend({k:'e',a:fnPack()});fnFin();if(M.end){fnCamera(now,dt);fnDraw(now);return}}
+    if(FN.st==='play'&&!M.vs&&t>FN_BEATS*FN_BEAT+1.2&&!M.end){const A=M.side[M.me],B=M.side[1-M.me];{const pa=A.score,pb=B.score;fnEnd(pa>pb?M.me:pb>pa?1-M.me:(M.hp[M.me]>=M.hp[1-M.me]?M.me:1-M.me),'Fin de la canción · gana quien acierta mejor')}}
     /* pulso del ritmo */
     const bn=Math.floor(t/FN_BEAT);if(bn!==FN.lastBeat){FN.lastBeat=bn;FN.beatPulse=bn%4===0?.6:.3;FN.bi=bn;if(bn>=0&&bn%32===0){fnFlash(.35);fnEmit(0,8,0,30,'#ffd23a',9)}}}
   fnCamera(now,dt);fnDraw(now)}
@@ -13671,6 +13710,7 @@ function fnDraw(now){
      if(p.combo>=5&&i===P.length-1){x.font='900 '+Math.round(LW*(MOB?.32:.5))+'px "Trebuchet MS",sans-serif';x.fillStyle='#fff';const s='x'+p.combo;x.strokeText(s,0,LW*(MOB?.42:.62));x.fillText(s,0,LW*(MOB?.42:.62))}
      x.restore()}}
   /* cuenta regresiva */
+  if(M.wtx){const f=Math.round(Math.min(H*.055,W*.036));x.save();x.font='900 '+f+'px "Trebuchet MS",sans-serif';x.textAlign='center';x.textBaseline='middle';const w=x.measureText(M.wtx).width+f*2;x.fillStyle='rgba(20,8,58,.86)';x.beginPath();if(x.roundRect)x.roundRect(W/2-w/2,H*.42-f,w,f*2,f);else x.rect(W/2-w/2,H*.42-f,w,f*2);x.fill();x.fillStyle='#ffe46a';x.fillText(M.wtx,W/2,H*.42);x.restore()}
   if(M.cdTxt&&now-M.cdT<900){const a=(now-M.cdT)/900,sc=1.6-.6*Math.min(1,a*4);x.save();x.translate(W/2,H*.42);x.scale(sc,sc);x.globalAlpha=1-Math.max(0,a-.6)/.4;x.font='900 '+Math.round(H*.2)+'px "Trebuchet MS",sans-serif';x.lineWidth=14;x.strokeStyle='#14083a';x.fillStyle=M.cdTxt==='¡YA!'?'#7cf58b':'#ffd23a';x.shadowColor='#ff4fd8';x.shadowBlur=30;x.strokeText(M.cdTxt,0,0);x.fillText(M.cdTxt,0,0);x.restore()}
   /* 4 flechas grandes abajo para tocar (movil) */
   if(MOB){const pw=W/4,pad=6,py=H*.78,phh=H-py-6;
@@ -13690,7 +13730,7 @@ function fnExit(silent){
   if(!FN.on&&!FN.loading){return}
   try{worldHide(false)}catch(e){}
   const wasMp=FN.mp,st=FN.st;
-  if(wasMp&&st!=='res'){try{fnSend({k:'q'})}catch(e){}}
+  if(wasMp){try{fnSend({k:'q'})}catch(e){}}
   fnStopMusic();if(FNA.ctx){try{FNA.ctx.resume()}catch(e){}}
   FN.paused=0;FN.lobby=null;
   ['fnMenu','fnCfg','fnRes','fnPs'].forEach(i=>{const e=document.getElementById(i);if(e)e.style.display='none'});
