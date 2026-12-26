@@ -2844,12 +2844,13 @@ function brwBind(){
     if(!BRW.on||uiTy(e))return;const k=(e.key||'').toLowerCase();
     const c0=document.getElementById('brC');if(c0&&c0.style.display==='flex'){if(k==='escape'){e.preventDefault();e.stopImmediatePropagation();c0.style.display='none'}return}
     if(k==='escape'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)brwEsc();return}
-    const c=BRW.cfg.k;for(const a in c)if(c[a]===k){e.preventDefault();e.stopImmediatePropagation();(BRW.kd||(BRW.kd={}))[k]=1;break}},true);
+    const c=BRW.cfg.k;for(const a in c)if(c[a]===k){e.preventDefault();e.stopImmediatePropagation();(BRW.kd||(BRW.kd={}))[k]=1;if(!e.repeat)(BRW.tq||(BRW.tq={}))[a]=1;break}},true);
   addEventListener('keyup',e=>{if(!BRW.kd)return;const k=(e.key||'').toLowerCase();if(BRW.kd[k]){delete BRW.kd[k];if(BRW.on){e.stopImmediatePropagation()}}},true);
   addEventListener('resize',()=>{if(BRW.on){brwLayout();brwTop(1)}});
   addEventListener('blur',()=>{if(BRW.kd)BRW.kd={};if(BRW.touch)for(const a in BRW.touch)BRW.touch[a]=0;if(BRW.on)Object.keys(keys).forEach(k=>keys[k]=false)})}
 function brwInput(){
-  const k=BRW.kd||(BRW.kd={}),c=BRW.cfg.k,T=BRW.touch||{},kd=a=>!!k[c[a]]||!!T[a],L=kd('left'),R=kd('right');
+  const k=BRW.kd||(BRW.kd={}),c=BRW.cfg.k,T=BRW.touch||{},Q=BRW.tq||{};BRW.tq={};   /* tq: toques tan cortos que empiezan y terminan entre dos cuadros */
+  const kd=a=>!!k[c[a]]||!!T[a]||!!Q[a],L=kd('left'),R=kd('right');
   return{x:(R?1:0)-(L?1:0),y:(kd('up')?1:0)-(kd('down')?1:0),jump:kd('jump'),punch:kd('punch'),guard:kd('guard'),grab:kd('grab'),smash:kd('smash')}}
 /* ---------- escena base ---------- */
 function brwBuildScene(){
@@ -2939,7 +2940,7 @@ function tzStep(){
   const X=BRW.sc,M=BRW.m,[me,op]=X.fi,dt=1/60;M.fr++;X.fi.forEach(f=>{f.px=f.x;f.py=f.y;f.cp=f.ct});X.plats.forEach(p=>{if(p.mv){p.py=p.y;p.mv(p,M.fr/60)}});
   const cd=BRW.st==='cd'||BRW.st==='intro';
   if(BRW.st==='intro'){M.it++;const k=brwInput();if(M.it>8&&(k.punch||k.jump||k.smash)&&M.it<70)M.it=70;if(M.it===1){tzAnim(me,'taunt',{bl:8})}if(M.it===24)tzAnim(op,'win1',{bl:6});if(M.it>=100){BRW.st='cd';BRW.cd=106;tzAnim(me,'idle',{bl:12});tzAnim(op,'idle',{bl:12});tzSay('ronda')}}
-  else if(BRW.st==='cd'){BRW.cd--;if(BRW.cd===34)tzSay('pelea');if(BRW.cd<=0){BRW.st='fight'}}
+  else if(BRW.st==='cd'){BRW.cd--;if(BRW.cd===34)tzSay('pelea');if(BRW.cd===8)BRW.tq={};if(BRW.cd<=0){BRW.st='fight'}}
   if(cd){X.fi.forEach(f=>{f.ct+=f.cr;f.bt++;f.t++;f.gr=true;for(const p of X.plats)if(p.solid&&f.x>=p.x0&&f.x<=p.x1)f.y=p.y});if(X.step)X.step(M.fr/60,dt);return}
   if(BRW.st==='fat2'){try{tzFinStep(dt)}catch(e){tzFinFail(e)}return}
   if(BRW.st!=='fight')return;
@@ -5575,7 +5576,7 @@ function brwBuildHud(){
   BRW.touch={};
   r.querySelectorAll('.tb').forEach(b=>{const a=b.dataset.a;
     b.addEventListener('pointerdown',e=>{e.preventDefault();if(document.body.classList.contains('brwEdit')){BRW.drag={b,a,id:e.pointerId};try{b.setPointerCapture(e.pointerId)}catch(_){}return}
-      BRW.touch[a]=1;b.classList.add('act');try{b.setPointerCapture(e.pointerId)}catch(_){}});
+      BRW.touch[a]=1;(BRW.tq||(BRW.tq={}))[a]=1;b.classList.add('act');try{b.setPointerCapture(e.pointerId)}catch(_){}});
     const up=e=>{if(BRW.drag&&BRW.drag.b===b){BRW.drag=null;brwCfgSave();return}BRW.touch[a]=0;b.classList.remove('act')};
     b.addEventListener('pointerup',up);b.addEventListener('pointercancel',up);b.addEventListener('lostpointercapture',up);
     b.addEventListener('pointermove',e=>{
