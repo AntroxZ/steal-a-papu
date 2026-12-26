@@ -100,8 +100,9 @@ const emptySlots = () => Array(NSLOT).fill(-1);
 const EXCLUSIVO = ['dance', 'freddy', 'perd'];
 const SOON = ['mask'];   /* en la tienda sin precio: PRÓXIMAMENTE */
 const ADMIN_TOOLS = ['bat', 'push', 'bomba', 'freezer', 'mask'];
+const ADMIN_KEEP = ['mask', 'clon'];   /* no estan en la tienda: la cuenta admin siempre las tiene */
 /* el admin recibe una vez todas las armas para probarlas; si hace Rebirth las pierde igual que todos */
-function adminGift(r) { if (!isAdminUser(r.user) || r.gift === 1) return; const iv = Array.isArray(r.inv) ? r.inv : (r.inv = []); ADMIN_TOOLS.forEach(i => { if (!iv.includes(i)) iv.push(i); }); r.gift = 1; }
+function adminGift(r) { if (!isAdminUser(r.user)) return; const iv = Array.isArray(r.inv) ? r.inv : (r.inv = []); ADMIN_KEEP.forEach(i => { if (!iv.includes(i)) iv.push(i); }); if (r.gift === 1) return; ADMIN_TOOLS.forEach(i => { if (!iv.includes(i)) iv.push(i); }); r.gift = 1; }
 const RETIRED = ['dance'];   /* ya no se vende; quien lo compró a tiempo lo conserva */
 /* reinicio de progreso a cero (reiniciar cuenta o Rebirth): conserva siempre los objetos exclusivos */
 function resetProgress(r) {
