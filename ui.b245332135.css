@@ -945,6 +945,8 @@ body.mob.hudnew #tpRow{top:calc(env(safe-area-inset-top,0px) + 40px)!important;r
 .bsr{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.bsr span{flex:1 1 280px;font-size:.82rem;opacity:.85}
 .bsr input{width:90px;padding:7px 8px;border-radius:10px;border:2px solid #fff;background:rgba(0,0,0,.35);color:#fff;font:900 1rem "Trebuchet MS",sans-serif;text-align:center}
 .bsr b{min-width:90px;text-align:right}
+
+/*PLTB*/@media (max-height:345px) and (orientation:landscape){body.hudnew #plat{gap:2px}body.hudnew #plat .menuLogo{height:58px}body.hudnew #plat p{margin:4px 0 6px;font-size:1.05rem}body.hudnew #plat button{padding:6px 10px 18px}body.hudnew #plat button span{font-size:2.2rem}body.hudnew #plat button.rec::after{bottom:-10px}}
 /* ===== huds modales: no se montan sobre otros huds ===== */
 body:has(#shop[style*="flex"]) :is(#gear,#skinBtn,#catBtn,#admBtn,#chatBtn,#misBtn,#tpRow,#hud,#room,#mob,#joyB,#hint,#stl),
 body:has(#reb[style*="flex"]) :is(#gear,#skinBtn,#catBtn,#admBtn,#chatBtn,#misBtn,#tpRow,#hud,#room,#mob,#joyB,#hint,#stl),
@@ -1121,7 +1123,7 @@ body.mob.hudnew #mob #mbDance{background-image:var(--im-bail)!important}
 body.mob.hudnew #mob #mbJump *,body.mob.hudnew #mob #mbAct *,body.mob.hudnew #mob #mbDance *{display:none!important}
 body.mob.hudnew #mob #mbJump.on,body.mob.hudnew #mob #mbAct.on,body.mob.hudnew #mob #mbDance.on{transform:scale(.92);filter:brightness(1.2) drop-shadow(0 1px 0 rgba(0,0,0,.35));box-shadow:none!important}
 /* botones de teletransporte: nunca texto ni emojis */
-#tpShop,#tpBase,#tpArc{font-size:0!important;color:transparent!important;text-indent:-999px;overflow:hidden}
+body.hudnew :is(#tpShop,#tpBase,#tpArc){font-size:0!important;color:transparent!important;text-indent:-999px;overflow:hidden}
 
 /* rueda de bailes en celular horizontal: entra completa y las flechas de pagina van al centro (antes quedaban fuera de la pantalla) */
 @media (max-height:480px){
@@ -1413,22 +1415,25 @@ html body.hudnew #adm #srvSt{background:#12472c!important;border:2px solid #38c4
 .cfh .tx{position:absolute;display:flex;align-items:center;justify-content:center;text-align:center;font-family:'Lilita One',var(--fd),'Trebuchet MS',sans-serif;font-weight:400;color:#fff6e2;line-height:1.24;-webkit-text-stroke:.17em #351a72;paint-order:stroke fill;text-shadow:0 .1em 0 #2b145f;overflow-wrap:anywhere}
 .cfh .tx span{display:block}.cfh .tx b{font-weight:400;color:#ffdf72}
 /* ===== EVENTOS: letrero con cuenta regresiva, titulo de entrada y orilla ===== */
-body #gt,body #rb,body.hudnew #gt,body.hudnew #rb{align-items:center;gap:.5em;padding:.40em .75em .66em .70em;border-radius:.95em;font:400 1.28rem/1 var(--fd,"Trebuchet MS",sans-serif);letter-spacing:.015em;white-space:nowrap;animation:evBob 1.6s ease-in-out infinite;overflow:hidden;pointer-events:none;text-shadow:none}
+body #gt,body #rb,body.hudnew #gt,body.hudnew #rb{align-items:center;gap:.5em;padding:.40em .75em .66em .70em;border-radius:.95em;font:400 .92rem/1 var(--fd,"Trebuchet MS",sans-serif);letter-spacing:.015em;white-space:nowrap;animation:evBob 1.6s ease-in-out infinite;overflow:hidden;pointer-events:none;text-shadow:none}
 @keyframes evBob{50%{transform:translateX(-50%) scale(1.025)}}
 body #gt b,body #rb b{font-weight:400}body #gt i,body #rb i{font-style:normal;font-size:1.08em;line-height:1}
 body #gt em,body #rb em{font-style:normal;font-variant-numeric:tabular-nums;padding:.20em .48em .16em;border-radius:.5em;min-width:2.1em;text-align:center}
 body #gt s,body #rb s{position:absolute;left:0;right:0;bottom:0;height:.26em;text-decoration:none}body #gt s u,body #rb s u{display:block;height:100%;text-decoration:none;transition:width 1s linear}
 body #gt::after,body #rb::after{content:"";position:absolute;top:-40%;bottom:-40%;left:0;width:1.6em;background:linear-gradient(90deg,transparent,rgba(255,255,255,.85),transparent);transform:translateX(-4em) rotate(18deg);animation:evBri 2.8s ease-in-out infinite}
 @keyframes evBri{0%,45%{transform:translateX(-4em) rotate(18deg)}100%{transform:translateX(26em) rotate(18deg)}}
-body #gt,body.hudnew #gt{border:4px solid #6b3806;background:linear-gradient(180deg,#fff4b8,#ffd23a 46%,#f2a012);color:#5a2b00;box-shadow:inset 0 2px 0 #fffbe0,0 5px 0 #5a2f05,0 0 26px rgba(255,190,40,.75)}
+body #gt,body.hudnew #gt{border:3px solid #6b3806;background:linear-gradient(180deg,#fff4b8,#ffd23a 46%,#f2a012);color:#5a2b00;box-shadow:inset 0 2px 0 #fffbe0,0 3px 0 #5a2f05,0 0 14px rgba(255,190,40,.6)}
 body #gt em{background:#3a1a02;color:#ffe27a;box-shadow:inset 0 2px 0 rgba(0,0,0,.5)}body #gt s{background:rgba(90,43,0,.38)}body #gt s u{background:linear-gradient(90deg,#ff7a14,#fff3b0)}
-body #rb,body.hudnew #rb{border:4px solid #fff;background:linear-gradient(90deg,#ff2f4e,#ff9a1c,#ffd91f,#35cf4a,#18a8ff,#7a4dff,#ff3dc8,#ff2f4e) 0 0/200% 100%;animation:evBob 1.0s ease-in-out infinite,evCor 5s linear infinite;color:#fff;text-shadow:0 2px 0 #2a0a55,0 0 4px #2a0a55,0 -1px 0 #2a0a55,1px 0 0 #2a0a55,-1px 0 0 #2a0a55;box-shadow:0 5px 0 #2a0a55,0 0 18px rgba(255,255,255,.8),0 0 34px rgba(255,60,220,.7)}
+body #rb,body.hudnew #rb{border:3px solid #fff;background:linear-gradient(90deg,#ff2f4e,#ff9a1c,#ffd91f,#35cf4a,#18a8ff,#7a4dff,#ff3dc8,#ff2f4e) 0 0/200% 100%;animation:evBob 1.0s ease-in-out infinite,evCor 5s linear infinite;color:#fff;text-shadow:0 2px 0 #2a0a55,0 0 4px #2a0a55,0 -1px 0 #2a0a55,1px 0 0 #2a0a55,-1px 0 0 #2a0a55;box-shadow:0 3px 0 #2a0a55,0 0 12px rgba(255,60,220,.6)}
 @keyframes evCor{to{background-position:200% 0,0 0}}
 body #rb em{background:#fff;color:#6a1fe0;text-shadow:none}body #rb s{background:rgba(42,10,85,.5)}body #rb s u{background:#fff}
-body.mob #gt,body.mob #rb,body.hudnew.mob #gt,body.hudnew.mob #rb{font-size:.70rem;border-width:2px;gap:.42em;padding:.34em .6em .58em .55em}
+body.mob #gt,body.mob #rb,body.hudnew.mob #gt,body.hudnew.mob #rb{font-size:.62rem;border-width:2px;gap:.38em;padding:.30em .5em .52em .45em;box-shadow:0 2px 0 #2a0a55}body.mob :is(#gt,#rb) .lg{display:none}
+/* La Papu Purga: mas chica y en una sola linea con su estado abajo */
+body #pgBan,body.hudnew #pgBan{width:auto;max-width:92vw;padding:4px 12px 6px;border-width:3px;border-radius:16px;box-shadow:0 3px 0 #0b0630,0 0 16px rgba(255,40,40,.75);white-space:nowrap}body #pgBan .pgH{gap:9px}body #pgBan .pgT{font-size:.82rem}body #pgBan .pgC{font-size:1.18rem}body.hudnew #pgBan .pgT,body.hudnew #pgBan .pgC{-webkit-text-stroke-width:3px}body #pgBan .pgR{font-size:.74rem;padding:2px 8px;margin-top:1px;border-radius:8px}
+body.mob #pgBan,body.hudnew.mob #pgBan{padding:2px 8px 4px;border-width:2px;border-radius:11px}body.mob #pgBan .pgH{gap:6px}body.mob #pgBan .pgT{font-size:.60rem}body.mob #pgBan .pgC{font-size:.86rem}body.mob #pgBan .pgR{font-size:.54rem;padding:1px 6px}
 #rbTitle{display:none!important}
 #evT{position:fixed;left:0;right:0;top:25%;height:min(56vmin,430px);display:none;pointer-events:none;z-index:7;text-align:center;font-family:var(--fd,"Trebuchet MS",sans-serif)}
-#evT.go{display:block;animation:evFade 4.8s linear forwards}@keyframes evFade{0%,86%{opacity:1}100%{opacity:0}}
+#evT.go{display:block;animation:evFade 3.7s linear forwards}body.mob #evT{top:calc(26% + 8px)}body.mob #evT p{zoom:.74}@keyframes evFade{0%,86%{opacity:1}100%{opacity:0}}
 #evT .evr{position:absolute;left:50%;top:50%;width:150vmin;height:150vmin;margin:-75vmin 0 0 -75vmin;border-radius:50%;-webkit-mask-image:radial-gradient(circle,#000 8%,rgba(0,0,0,.55) 30%,transparent 64%);mask-image:radial-gradient(circle,#000 8%,rgba(0,0,0,.55) 30%,transparent 64%);animation:evGira 14s linear infinite,evEntra .7s ease-out both}
 @keyframes evGira{to{transform:rotate(360deg)}}@keyframes evEntra{0%{opacity:0}100%{opacity:.85}}
 #evT.g .evr{background:repeating-conic-gradient(rgba(255,205,70,.85) 0 7deg,rgba(255,170,30,0) 9deg 18deg)}
@@ -1441,3 +1446,6 @@ body.mob #gt,body.mob #rb,body.hudnew.mob #gt,body.hudnew.mob #rb{font-size:.70r
 #evT .e3 span{padding:0 .1em}#evT.r .e3 span,#evT.g .e3 span{background-image:linear-gradient(#fff,#fff)}
 #evE{position:fixed;inset:0;pointer-events:none;z-index:4;opacity:0;transition:opacity 1.2s;box-shadow:inset 0 0 13vmin rgba(255,178,40,.26)}#evE.on{opacity:1}
 #rbEdge{z-index:1!important;opacity:.62;-webkit-mask-image:radial-gradient(ellipse at center,transparent 56%,#000 100%);mask-image:radial-gradient(ellipse at center,transparent 56%,#000 100%)}
+
+/* Cambiar nombre: su ventana va encima de Ajustes */
+#nm{z-index:620!important}
