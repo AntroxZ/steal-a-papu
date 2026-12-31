@@ -84,7 +84,7 @@ async function turnIce() {
 async function rmDead() { const t = await db('PTTL', 'rm'); return !(t > RM_STALE); }
 const okCode = c => typeof c === 'string' && /^[A-Za-z0-9]{3,16}$/.test(c);
 /* versión del cliente: si una pestaña vieja (otra versión) sigue abierta, se le pide recargar para que nunca haya dos versiones jugando en salas distintas */
-const CV = 7;
+const CV = 8;
 const FPRICE = [0, 0, 6800000000, 110000000000, 2400000000000, 46000000000000, 410000000000000, 3000000000000000], MAXF = 7, SLOTF = 10;
 const OPRICE = { bat: 200000000, push: 450000000, bomba: 2500000000, freezer: 5800000000, dance: 120000000000000, freddy: 240000000000000, perd: 100000000000000 }, MAXM = 1e27, START = 50000, NSLOT = 70, NSKIN = 12, TOKEN_DAYS = 30, MAX_DT = 25000;
 
@@ -147,6 +147,15 @@ function readTok(t) {
 class Err extends Error { constructor(msg, code) { super(msg); this.code = code || 'err'; } }
 
 const BET_EXP = 40 * 60 * 1000, BET_REFUND_MS = 15000, BET_CLAIM_MS = 40000, BET_NOPAY_MS = 25 * 60 * 1000;
+/* ===== REPARTO DE LAS APUESTAS CON VARIOS JUGADORES =====
+   - Si el primer lugar general es un jugador real: se lleva TODO lo apostado, sin tope.
+   - Si el primer lugar es un bot: el jugador real mejor colocado recupera lo suyo y elige UNA de las apuestas de los demas (betpick). Lo que no elige se pierde: se lo quedan los bots.
+   - Torneo con final de puros bots: nadie recupera nada (betpay a '-').
+   BET_RESTO: 'bots' = lo que no se elige se pierde; 'dueno' = regresa a quien lo puso (cambiar solo esta palabra) */
+const BET_RESTO = 'bots', BET_OFF_MS = 25000;
+const betVal = it => it.k === 'm' ? it.a : (PRICE[it.l] || 0);
+const betMejor = L => L.reduce((a, q) => !a || betVal(q) > betVal(a) ? q : a, null);   /* la mas valiosa: es la que se da si no eligio a tiempo */
+const betFuera = (v, now) => !!v.off || now - (v.seen || 0) > BET_OFF_MS;
 const okRid = x => /^[a-z0-9]{6,16}$/.test(String(x || ''));
 /* mete un Papu en la base: su lugar de antes si esta libre, si no el primero libre. Devuelve false si la base esta llena */
 function betPlace(r, lvl, pref) {
@@ -168,25 +177,34 @@ async function betPop(r, rid, pool) {
   if (rid && pool) for (let i = 0; i < 8; i++) { const x = await db('LPOP', 'pf:' + rid); if (!x) break; let it = null; try { it = JSON.parse(x); } catch (er) {} if (it) { it._k = 'pf:' + rid; mine.push(it); } }
   return mine;
 }
-/* quien se salio habiendo apostado mas que el ganador recibe la diferencia la proxima vez que entre */
-async function betExcess(mine, own) { if (own && own.k === 'm') for (const it of mine) if (it.k === 'm' && it.f && it.a > own.a) { const k = 'pz:' + it.f; await db('RPUSH', k, JSON.stringify({ rid: '-', k: 'm', a: it.a - own.a, d: 1 })); await db('EXPIRE', k, 30 * 86400); } }
 async function betUnpop(r, mine) { for (const it of mine) { const k = it._k; delete it._k; await db('RPUSH', k, JSON.stringify(it)); await db('EXPIRE', k, 3 * 86400); } }
-function betTake(r, it, own, out) {
+function betTake(r, it, out) {
   out.n++;
-  if (it.k === 'm') { const a = own && own.k === 'm' ? Math.min(it.a, own.a) : it.a; r.money = Math.min(MAXM, r.money + a); out.m += a; }   /* cada quien cobra hasta lo que aposto */
+  if (it.k === 'm') { r.money = Math.min(MAXM, r.money + it.a); out.m += it.a; }
   else if (betPlace(r, it.l)) out.got.push(it.l); else { betGuarda(r, it.l); out.wait.push(it.l); }
 }
+/* recupera su propia apuesta (sale de la custodia) */
+function betSuya(r, e, out) { if (e.k === 'm') r.money = Math.min(MAXM, r.money + e.a); else if (!betPlace(r, e.l, e.s)) { betGuarda(r, e.l); if (out) out.wait.push(e.l); } }
 /* al entrar: si cerraste el juego justo al ganar, tu premio y tu apuesta te esperan aqui */
 async function betSweep(r) {
-  const mine = await betPop(r, null, false);
-  if (r.esc && !mine.some(it => it.rid === r.esc.rid)) {   /* cerraste el juego y todos los demas ya se habian salido: ganaste tu */
-    const k = r.esc.rid, n = +(await db('LLEN', 'pf:' + k)) || 0; if (n > 0 && n >= (+(await db('SCARD', 'bs:' + k)) || 0) - 1) mine.push(...await betPool(k));
+  const mine = await betPop(r, null, false), e = r.esc;
+  if (e && !mine.some(it => it.rid === e.rid)) {   /* cerraste el juego y todos los demas ya se habian salido: ganaste tu */
+    const k = e.rid, n = +(await db('LLEN', 'pf:' + k)) || 0; if (n > 0 && n >= (+(await db('SCARD', 'bs:' + k)) || 0) - 1) mine.push(...await betPool(k));
   }
   if (!mine.length) return null;
-  const out = { m: 0, got: [], wait: [], n: 0 }, e = r.esc;
-  if (e && mine.some(it => it.rid === e.rid)) { mine.push(...await betPool(e.rid)); r.esc = null; if (e.k === 'm') r.money += e.a; else if (!betPlace(r, e.l, e.s)) { betGuarda(r, e.l); out.wait.push(e.l); } }
-  for (const it of mine) betTake(r, it, e && e.rid === it.rid ? e : null, out);
-  return { mine, out };
+  const out = { m: 0, got: [], wait: [], n: 0 };
+  if (e && mine.some(it => it.rid === e.rid)) { mine.push(...await betPool(e.rid)); r.esc = null; betSuya(r, e, out); }
+  /* te tocaba elegir una recompensa y cerraste el juego: recibes la mas valiosa. Si ya habias elegido, lo que llego tarde no se junta */
+  const C = [...new Set(mine.filter(it => it.c).map(it => it.rid).concat(e && e.c ? [e.rid] : []))], mk = [];
+  for (const it of mine) if (!C.includes(it.rid)) betTake(r, it, out);
+  for (const k of C) { if (await db('GET', 'bp:' + k + ':' + r.aid)) continue; const M = mine.filter(it => it.rid === k), q = (e && e.rid === k && e.cf && M.find(it => it.f === e.cf)) || betMejor(M); if (q) { betTake(r, q, out); mk.push(k); } }
+  return { mine, out, mk };
+}
+/* gano un bot: se pierde lo que siga en custodia de quienes cerraron el juego (los que siguen conectados entregan la suya solos) */
+async function betQuema(rid, no, recs, now) {
+  for (const aid of ((await db('SMEMBERS', 'bs:' + rid)) || [])) { if (no.includes(aid)) continue;
+    const vu = await db('GET', 'a:' + aid), v = vu ? await loadRec(vu) : null; if (!v || !v.esc || v.esc.rid !== rid || !betFuera(v, now)) continue;
+    v.lp = { rid, a: v.esc.a || 0 }; v.esc = null; recs.push(v); }
 }
 async function betPool(rid) { const a = []; for (let i = 0; i < 8; i++) { const x = await db('LPOP', 'pf:' + rid); if (!x) break; try { const it = JSON.parse(x); it._k = 'pf:' + rid; a.push(it); } catch (er) {} } return a; }
 /* nadie gano (empate o se fueron todos): lo que quedo en el pozo regresa a quien lo puso, directo a su cuenta */
@@ -195,7 +213,11 @@ async function betDevuelve(items, recs) {
     let v = recs.find(q => q.aid === it.f); if (!v) { const vu = await db('GET', 'a:' + it.f); v = vu ? await loadRec(vu) : null; if (!v) continue; recs.push(v); }
     if (it.k === 'm') v.money = Math.min(MAXM, v.money + it.a); else if (!betPlace(v, it.l)) betGuarda(v, it.l); }
 }
-async function saveSweep(r) { const e = r.esc, w = await betSweep(r); try { await saveRec(r); } catch (er) { if (w) await betUnpop(r, w.mine); throw er; } if (w && e && !r.esc) await betExcess(w.mine.filter(it => it.rid === e.rid), e); return w ? { pz: w.out } : {}; }
+async function saveSweep(r) {
+  const w = await betSweep(r); try { await saveRec(r); } catch (er) { if (w) await betUnpop(r, w.mine); throw er; }
+  if (w) for (const k of w.mk) await db('SET', 'bp:' + k + ':' + r.aid, '1', 'EX', 3 * 86400);
+  return w ? { pz: w.out } : {};
+}
 /* ---- ingresos: el servidor calcula el dinero, el cliente no puede inventarlo ---- */
 function accrue(r, now) {
   const dms = Math.min(Math.max(now - (r.t || now), 0), MAX_DT), dt = dms / 1000;
@@ -617,7 +639,8 @@ const actions = {
   },
   /* ===== APUESTAS (Papu Kart, Obby, Suika, Papu-Tazos y Night Funky) =====
      betlock: al confirmar, el servidor retira del jugador el dinero o el Papu apostado (queda en custodia).
-     betpay: el PERDEDOR (su propio cliente) entrega su apuesta al ganador (que debe tener una apuesta del mismo tipo en la misma carrera).
+     betpay: el PERDEDOR (su propio cliente) entrega su apuesta al ganador (que debe tener una apuesta del mismo tipo en la misma carrera). c=1: el ganador solo puede elegir UNA. to='-': gano un bot y nadie se la lleva.
+     betpick: el mejor de los jugadores reales (cuando gano un bot) recupera la suya y elige una de las demas.
      betclaim: el GANADOR cobra lo que le pagaron y recupera la suya. betrefund: solo en los primeros 15 s (si se cancela antes de empezar).
      betdraw: empate. Cada quien recupera lo suyo cuando todos los que apostaron dicen que fue empate (o ya no estan). bs:rid = quienes apostaron. */
   async betlock(b) {
@@ -649,20 +672,22 @@ const actions = {
   },
   /* to='*' = me salgo a media carrera: mi apuesta queda en el pozo de esa carrera (pf:rid) y se la lleva quien gane */
   async betpay(b) {
-    const r = await userFromTok(b.tok); accrue(r, Date.now());
-    const aid = String(b.to || ''), e = r.esc, pool = aid === '*';
+    const now = Date.now(), r = await userFromTok(b.tok); accrue(r, now);
+    const aid = String(b.to || ''), e = r.esc, pool = aid === '*', bots = aid === '-';
     if (r.lp && r.lp.rid === b.rid && !(e && e.rid === b.rid)) { await saveRec(r); return { ok: true, paid: r.lp.a, st: view(r) }; }   /* ya se habia entregado (la respuesta no te llego) */
-    if (!e || e.rid !== b.rid || !(pool || /^[A-Za-z0-9_-]{4,16}$/.test(aid))) { await saveRec(r); return { ok: false, st: view(r) }; }
-    let bv = null;
-    if (!pool) { try { bv = JSON.parse(await db('GET', 'bl:' + e.rid + ':' + aid)); } catch (er) {} if (!bv || bv.k !== e.k || aid === r.aid) { await saveRec(r); return { ok: false, st: view(r) }; } }
-    r.esc = null;
-    let item, paid;
-    if (e.k === 'm') { const pay = pool ? e.a : Math.min(e.a, bv.a); paid = pay; r.money += e.a - pay; item = { rid: e.rid, k: 'm', a: pay, f: r.aid }; }
-    else item = { rid: e.rid, k: 'p', l: e.l, f: r.aid };
-    r.lp = { rid: e.rid, a: paid == null ? 0 : paid };
+    if (!e || e.rid !== b.rid || !(pool || bots || /^[A-Za-z0-9_-]{4,16}$/.test(aid))) { await saveRec(r); return { ok: false, st: view(r) }; }
+    if (!pool && !bots) { let bv = null; try { bv = JSON.parse(await db('GET', 'bl:' + e.rid + ':' + aid)); } catch (er) {} if (!bv || bv.k !== e.k || aid === r.aid) { await saveRec(r); return { ok: false, st: view(r) }; } }
+    const paid = e.k === 'm' ? e.a : 0;
+    r.esc = null; r.lp = { rid: e.rid, a: paid };
+    if (bots) {   /* gano un bot: lo apostado se pierde, tambien lo de quienes se salieron o cerraron el juego */
+      const recs = [r]; await betQuema(e.rid, [r.aid], recs, now); await saveRec(...recs); await db('DEL', 'pf:' + e.rid);
+      return { ok: true, paid, st: view(r) };
+    }
+    const item = e.k === 'm' ? { rid: e.rid, k: 'm', a: e.a, f: r.aid } : { rid: e.rid, k: 'p', l: e.l, f: r.aid }; if (b.c && !pool) item.c = 1;
     await saveRec(r);   /* primero sale de tu cuenta (una sola vez) y despues entra al premio */
-    const key = (pool ? 'pf:' + e.rid : 'pz:' + aid);
-    await db('RPUSH', key, JSON.stringify(item)); await db('EXPIRE', key, pool ? 3 * 86400 : 30 * 86400);
+    const key = (pool ? 'pf:' + e.rid : 'pz:' + aid), js = JSON.stringify(item);
+    await db('RPUSH', key, js); await db('EXPIRE', key, pool ? 3 * 86400 : 30 * 86400);
+    if (item.c && await db('GET', 'bp:' + e.rid + ':' + aid)) await db('LREM', key, 0, js);   /* el que elige ya eligio: lo tuyo no se junta con lo que se llevo */
     /* se salieron todos los que apostaron: no hay ganador, cada quien recupera lo suyo */
     if (pool && (await db('LLEN', key)) >= (await db('SCARD', 'bs:' + e.rid))) {
       const q = await betPool(e.rid), recs = [];
@@ -671,6 +696,31 @@ const actions = {
       const me = recs.find(v => v.aid === r.aid); return { ok: true, paid, back: 1, st: view(me || r) };
     }
     return { ok: true, paid, st: view(r) };
+  },
+  /* gano un bot y tu fuiste el mejor de los jugadores reales: recuperas lo tuyo y eliges UNA de las otras apuestas.
+     f = cuenta de quien puso la que quieres (vacio = solo dime que hay). auto: 1 = la mas valiosa cuando ya esten todas, 2 = la mas valiosa de las que haya */
+  async betpick(b) {
+    const now = Date.now(), r = await userFromTok(b.tok); accrue(r, now);
+    if (!okRid(b.rid)) throw new Err('Jugada no válida.', 'bad');
+    const lc = r.lc && r.lc.rid === b.rid ? r.lc : null, e = r.esc && r.esc.rid === b.rid ? r.esc : null;
+    if (!e) { await saveRec(r); return lc && lc.pk != null ? { ok: true, pk: lc.pk, res: lc, st: view(r) } : { ok: false, gone: 1, st: view(r) }; }   /* ya habias elegido (la respuesta no te llego) */
+    if (now - e.ts < BET_CLAIM_MS) { await saveRec(r); throw Object.assign(new Err('La partida aún no termina.', 'bad'), { st: view(r) }); }
+    const mine = await betPop(r, b.rid, true), O = mine.map(it => ({ f: it.f, k: it.k, a: it.a || 0, l: it.l, ok: 1 })), V = {};
+    for (const aid of ((await db('SMEMBERS', 'bs:' + b.rid)) || [])) {
+      if (aid === r.aid || O.some(o => o.f === aid)) continue;
+      const vu = await db('GET', 'a:' + aid), v = vu ? await loadRec(vu) : null;
+      if (v && v.esc && v.esc.rid === b.rid) { V[aid] = v; O.push({ f: aid, k: v.esc.k, a: v.esc.a || 0, l: v.esc.l, ok: betFuera(v, now) ? 1 : 0 }); }   /* el que se desconecto sin entregarla: su apuesta estaba en custodia */
+    }
+    const L = O.filter(o => o.ok), fal = O.length - L.length, sel = L.find(o => b.f && o.f === b.f) || ((b.auto === 2 || b.auto && !fal) ? betMejor(L) : null);
+    if (!sel && (O.length || b.auto !== 2)) { e.c = 1; if (b.f) e.cf = String(b.f).slice(0, 16); await betUnpop(r, mine); await saveRec(r); return { ok: false, wait: true, opts: O, fal, st: view(r) }; }
+    const out = { m: 0, got: [], wait: [], n: 0 }, recs = [r];
+    r.esc = null; betSuya(r, e, out); if (sel) betTake(r, sel, out);
+    for (const aid in V) { const v = V[aid], x = v.esc; if (!betFuera(v, now)) continue; v.lp = { rid: b.rid, a: x.a || 0 }; v.esc = null; if (BET_RESTO === 'dueno' && !(sel && sel.f === aid)) betSuya(v, x); recs.push(v); }
+    if (BET_RESTO === 'dueno') await betDevuelve(mine.filter(it => !(sel && it.f === sel.f)), recs);
+    r.lc = { rid: b.rid, m: out.m, got: out.got, wait: out.wait, back: 1, n: out.n, draw: 0, pk: sel ? sel.f : '', e: { k: e.k, a: e.a || 0 } };
+    try { await saveRec(...recs); } catch (er) { await betUnpop(r, mine); throw er; }
+    await db('SET', 'bp:' + b.rid + ':' + r.aid, '1', 'EX', 3 * 86400);   /* bl se queda: los que paguen despues de que elegi tambien entregan la suya */
+    return { ok: true, pk: sel ? sel.f : '', op: sel, res: out, st: view(r) };
   },
   /* cobrar. from = cuentas de los demas apostadores: si alguno se desconecto sin pagar, su apuesta (que ya estaba en custodia) se entrega aqui */
   async betclaim(b) {
@@ -681,14 +731,15 @@ const actions = {
     const lc = (r.lc && r.lc.rid === b.rid) ? r.lc : null, own = e || (lc && lc.e);
     const out = lc ? { m: lc.m, got: lc.got, wait: lc.wait || [], back: !!lc.back, n: lc.n, draw: lc.draw || 0 } : { m: 0, got: [], wait: [], back: false, n: 0, draw: 0 };
     if (!own) { await saveRec(r); return { ok: false, wait: false, res: out, st: view(r) }; }
+    if (lc && lc.pk != null) { await saveRec(r); return { ok: true, wait: false, res: out, st: view(r) }; }   /* ya habias elegido tu recompensa: no se cobra nada mas */
     const mine = await betPop(r, b.rid, true), recs = [r], take = mine.slice();
+    if (mine.some(it => it.c)) { await betUnpop(r, mine); await saveRec(r); return { ok: false, pick: 1, st: view(r) }; }   /* los demas vieron ganar a un bot: solo puedes elegir una */
     if (Array.isArray(b.from)) for (const aid of b.from.slice(0, 7)) {
       if (typeof aid !== 'string' || !/^[A-Za-z0-9_-]{4,16}$/.test(aid) || aid === r.aid) continue;
       const vu = await db('GET', 'a:' + aid), v = vu ? await loadRec(vu) : null;
-      if (!v || !v.esc || v.esc.rid !== b.rid || v.esc.k !== own.k || !(v.off || now - (v.seen || 0) > 25000)) continue;
+      if (!v || !v.esc || v.esc.rid !== b.rid || v.esc.k !== own.k || !betFuera(v, now)) continue;
       take.push(v.esc.k === 'm' ? { k: 'm', a: v.esc.a } : { k: 'p', l: v.esc.l });
-      if (v.esc.k === 'm') v.money += Math.max(0, v.esc.a - own.a);
-      v.lp = { rid: b.rid, a: v.esc.k === 'm' ? Math.min(v.esc.a, own.a) : 0 }; v.esc = null; recs.push(v);
+      v.lp = { rid: b.rid, a: v.esc.a || 0 }; v.esc = null; recs.push(v);
     }
     /* dos pantallas creen que ganaron (se corto la conexion entre ellas): nadie cobra y cada quien recupera lo suyo al momento */
     if (e && !take.length && !out.n) {
@@ -696,19 +747,12 @@ const actions = {
       for (const a of ((await db('SMEMBERS', 'bs:' + b.rid)) || [])) if (a !== r.aid && await db('GET', 'bc:' + b.rid + ':' + a)) { out.draw = 1; break; }
     }
     if (e && (out.n > 0 || take.length || out.draw || age >= BET_NOPAY_MS)) {   /* primero recupera su propia apuesta (cuando ya le pagaron, si hubo empate o si pasaron 25 min sin que nadie la pague) */
-      r.esc = null; out.back = true;
-      if (e.k === 'm') r.money += e.a; else if (!betPlace(r, e.l, e.s)) { betGuarda(r, e.l); out.wait.push(e.l); }
+      r.esc = null; out.back = true; betSuya(r, e, out);
     }
-    for (const it of take) betTake(r, it, own, out);
-    /* quien se salio habiendo apostado mas que tu recupera la diferencia al momento */
-    const exc = []; if (own.k === 'm') for (const it of mine) if (it.k === 'm' && it.f && it.a > own.a) {
-      let v = recs.find(q => q.aid === it.f); if (!v) { const vu = await db('GET', 'a:' + it.f); v = vu ? await loadRec(vu) : null; if (v) recs.push(v); }
-      if (v) v.money = Math.min(MAXM, v.money + it.a - own.a); else exc.push(it);
-    }
+    for (const it of take) betTake(r, it, out);
     r.lc = { rid: b.rid, m: out.m, got: out.got, wait: out.wait, back: out.back ? 1 : 0, n: out.n, draw: out.draw, e: { k: own.k, a: own.a || 0 } };
     try { await saveRec(...recs); } catch (er) { await betUnpop(r, mine); throw er; }
     if (out.back && e) await db('DEL', 'bl:' + b.rid + ':' + r.aid);
-    await betExcess(exc, own);
     return { ok: out.back || out.n > 0, wait: !!r.esc, res: out, st: view(r) };
   },
   /* empate: cada quien recupera lo suyo cuando todos los que apostaron dicen que fue empate (o ya cerraron la suya, o ya no estan) */
