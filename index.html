@@ -1246,6 +1246,7 @@ $('confYes').onclick=()=>{
 };
 /* teletransporte rapido: Tienda / mi Base */
 function tpTo(x,z,h,face,pit){
+  if(mode==='drive'&&running&&!shopOpen&&!setOpen){toast(HL.ps||hlMine()?'Bájate del helicóptero para teletransportarte':'Bájate del auto para teletransportarte');return}
   if(!running||shopOpen||setOpen||stunT>0||(mode!=='ground'&&mode!=='land'))return;
   if(held){toast('Suelta tu Papu para teletransportarte');return}
   if(DNL.on)stopDance();cancelSteal();
@@ -11277,6 +11278,8 @@ function gjRecv(pid,m){
   toast(String(q.name||'Jugador').slice(0,14)+(m.g==='suika'?' busca rival en ':' entró a ')+gn+' (abre el chat y pulsa Unirse)')}
 function gjJoin(pad,g,need,rem){
   if(FN.on||RC.on||RC.loading||RC.lobby||FN.loading||ARC.open>=0||OB.on||OB.loading||OB.lobby||BRW.on||BRW.loading||SK.on||SK.loading)return;if(held){toast('Suelta tu Papu antes de jugar');return}
+  if(mode==='garage'||GDV.st==='pick'||GDV.on&&GDV.st!=='drive'){toast('Espera a que salga tu auto');return}
+  if(GDV.on||HL.ps){/* iba manejando */if(HL.ps)hlPsOut();else if(hlMine())hlLeave();else garLeave();py=0;vy=0;mode='ground'}
   const go=()=>{const p=ARC.pads&&ARC.pads[pad];if(!p)return;if(g==='suika')SK.auto=performance.now()+9000;player.position.x=p.x;player.position.z=p.z;py=0;vy=0;try{gY=groundY(p.x,p.z,2)}catch(e){}ARC.cool=0;ARC.cur=pad;ARC.t0=performance.now()-(need-rem)*1000;GJA[pad]=performance.now()+rem*1000};
   if(MOB)openChat(false);
   if(ARC.g&&ARC.g.visible)go();else{casGo(true);const e0=performance.now();setTimeout(()=>{rem=Math.max(.5,rem-(performance.now()-e0)/1000);go()},1500)}}
