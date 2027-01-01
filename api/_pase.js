@@ -90,7 +90,7 @@ const G=[
  {id:'f8',t:'Termina una canción en Difícil con 95 % de precisión',x:2000,n:1,k:'c',f:e=>un(e.k==='fn'&&e.f&&e.d===2&&e.a>=95)},
  {id:'f9',t:'Rey del Ritmo',d:'Gana 10 batallas en Difícil y termina una sin fallar ninguna nota',n:2,k:'c',soon:1,f:()=>0}]],
 ['isla','La isla',[
- {id:'l1',t:'Siéntate en 3 lugares del casino',x:100,n:3,k:'l',f:e=>e.k==='st'?e.i:-1},
+ {id:'l1',t:'Quédate sentado 10 segundos en un lugar del casino',x:100,n:10,un:'s',k:'m',f:e=>e.k==='st'?e.s:0},
  {id:'l2',t:'Maneja 15 km',x:150,n:15,u:1000,un:'km',k:'c',f:e=>e.k==='km'?e.n:0},
  {id:'l3',t:'Da 3 vueltas completas al anillo',x:150,n:3,k:'c',f:e=>un(e.k==='lp')},
  {id:'l4',t:'Maneja 100 km en total',x:600,n:100,u:1000,un:'km',k:'c',f:e=>e.k==='km'?e.n:0},
@@ -101,7 +101,7 @@ const G=[
  {id:'l9',t:'Consigue un Papu Diamante o Rainbow',x:800,n:1,k:'c',f:e=>un(e.k==='pl'&&e.nu&&e.ra>=5)},
  {id:'l10',t:'Haz 1 Rebirth o junta el doble del dinero que tenías al empezar la misión',x:500,n:1,k:'c',f:e=>un(e.k==='rb'||e.k==='x2')},
  {id:'l11',t:'Haz 1 Rebirth',x:2000,n:1,k:'c',f:e=>un(e.k==='rb')},
- {id:'l12',t:'Sobrevive a una Papu Purga sin perder ningún Papu',x:900,n:1,k:'c',f:e=>un(e.k==='pu')},
+ {id:'l12',t:'Sobrevive a 3 Papu Purgas sin perder ningún Papu',x:1200,n:3,k:'c',f:e=>un(e.k==='pu')},
  {id:'l13',t:'Congela o empuja a 5 rivales',x:600,n:5,k:'c',ol:1,f:e=>e.k==='hz'?e.n:0},
  {id:'l14',t:'Roba 4 Papus',x:800,n:4,k:'c',ol:1,f:e=>un(e.k==='ro')},
  {id:'l15',t:'Roba 15 Papus de otras bases',x:2500,n:15,k:'c',ol:1,f:e=>un(e.k==='ro')},
@@ -138,13 +138,13 @@ function diarias(d){let s=(d*48271+1201)%2147483647;const r=()=>{s=s*48271%21474
 const pop=v=>{let n=0;for(v|=0;v;v&=v-1)n++;return n};
 const meta=q=>q.n*(q.u||1);
 /* cuanto lleva (en la unidad que se guarda) */
-const lleva=(q,v)=>v==null?0:q.k==='s'?pop(v):q.k==='l'?v.length:+v||0;
+const lleva=(q,v)=>v==null?0:q.k==='s'?pop(v):q.k==='l'?v.length:typeof v==='number'?v:0;
 function paso(q,v,e){   /* nuevo valor de una cuenta, o undefined si no cambio */
   const d=q.f(e),o=v;
   if(q.k==='s'){if(d<0||d===undefined)return;const b=(o|0)|1<<d;return b===(o|0)?undefined:b}
   if(q.k==='l'){if(d<0||d===undefined)return;const a=o||[];return a.includes(d)?undefined:a.concat([d])}
   if(!d)return;
-  if(q.k==='m')return d>(o||0)?Math.min(d,meta(q)):undefined;
+  if(q.k==='m')return d>lleva(q,o)?Math.min(d,meta(q)):undefined;
   if(q.k==='r')return d<0?(o?0:undefined):(o||0)+1;
   return Math.min(meta(q),(o||0)+d)}
 const lista=q=>q.k==='p'?q.ps:[q];
@@ -187,7 +187,7 @@ const num=(v,a,b)=>{v=Math.floor(+v);return v>=a?Math.min(v,b):a},LIM={
  o1:e=>({p:num(e.p,1,8),q:un(e.q),mv:un(e.mv)}),o2:e=>({w:un(e.w),p:num(e.p,1,4),m:num(e.m,1,2)}),oq:()=>({}),ot:e=>({n:num(e.n,1,900)}),
  tz:e=>({w:un(e.w),z:num(e.z,0,4),nd:un(e.nd),mv:un(e.mv)}),tf:e=>({fr:un(e.fr&&e.r)}),tt:e=>({w:un(e.w),d:num(e.d,0,2)}),
  sk:e=>({p:num(e.p,0,60000),v:num(e.v,0,2),w:un(e.w),g:un(e.g)}),fn:e=>({s:num(e.s,0,1),d:num(e.d,0,2),f:un(e.f),w:un(e.w),c:num(e.c,0,2000),a:num(e.a,0,100)}),
- st:e=>({i:num(e.i,0,200),b:un(e.b)}),ci:()=>({}),rg:()=>({}),km:e=>({n:num(e.n,1,40000)}),lp:()=>({}),sp:()=>({}),ct:()=>({}),hz:e=>({n:num(e.n,1,20)}),pu:()=>({}),is:e=>({n:num(e.n,1,900)})};
+ st:e=>({i:num(e.i,0,200),b:un(e.b),s:num(e.s,0,10)}),ci:()=>({}),rg:()=>({}),km:e=>({n:num(e.n,1,40000)}),lp:()=>({}),sp:()=>({}),ct:()=>({}),hz:e=>({n:num(e.n,1,20)}),pu:()=>({}),is:e=>({n:num(e.n,1,900)})};
 const limpia=e=>{if(!e||!LIM[e.k])return null;const o=LIM[e.k](e);o.k=e.k;if(e.ok)o.ok=1;if(e.r)o.r=1;if(o.k==='rc'&&o.d===2)o.ok=1;return o};
 /* ¿ya no se puede cumplir? (por ejemplo, ya tienes los 20 Rebirth): sale un boton para cobrarla. c = lo que ya tienes */
 function imposible(q,v,c){switch(q.id){case'l10':case'l11':return!!c.rbMax;case'i6':return c.faltan<q.n-(v||0);case'i7':return!!c.todo;case'l7':return!!c.armas}return false}

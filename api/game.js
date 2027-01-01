@@ -139,6 +139,13 @@ function psEv(r, ...evs) {
 }
 function psFin(r, q) { const ps = pase(r); ps.d.push(q.id); delete ps.m[q.id]; if (q.x) PSR.xp(ps, q.x); psHecha(r, q.id); psPremios(r); ps.v++; PCH.add(r); }
 /* avisos que manda el juego: cada tipo tiene un minimo de segundos entre uno y otro, y los de distancia o tiempo no pueden pasar del tiempo real */
+/* caja negra: el motivo cuando el juego de alguien se recarga o se cierra solo. Lo ve el admin en su panel (pestaña Fallos). Se guardan los últimos 60 */
+const FALLOS = 60;
+async function guardaFallos(r, L) {
+  const now = Date.now(), tx = (v, n) => String(v == null ? '' : v).slice(0, n), q = L.slice(0, 3).filter(x => x && x.m).map(x => JSON.stringify({ u: tx(r.nick || r.user, 24), t: Math.min(now, Math.max(now - 3 * 864e5, +x.t || now)), m: tx(x.m, 100), d: tx(x.d, 240), s: tx(x.s, 140), n: Math.max(1, Math.min(99, x.n | 0)) }));
+  if (!q.length) return;
+  await db('LPUSH', 'fallos', ...q); await db('LTRIM', 'fallos', 0, FALLOS - 1);
+}
 const PS_MIN = { rc: 40, o1: 20, o2: 12, tz: 6, tf: 6, tt: 30, sk: 6, fn: 10, lp: 6, sp: 2, pu: 90 };
 function psLote(r, b) {
   if (!Array.isArray(b.pe) || !b.pe.length) return;
@@ -495,7 +502,7 @@ const actions = {
     const r = await userFromTok(b.tok); accrue(r, Date.now()); psLote(r, b); r.off = 1; r.mob = b.mob ? 1 : 0; await saveRec(r); return { ok: true };
   },
   async sync(b) {
-    if (b.cv !== CV && !process.env.NO_CV_CHECK) throw new Err('Hay una versión nueva del juego. Recargando…', 'auth');
+    if (b.cv !== CV && !process.env.NO_CV_CHECK) throw new Err('Hay una versión nueva del juego. Recargando…', b.vr ? 'ver' : 'auth');   /* 'ver': el juego se recarga solo sin cerrar la sesión (las pestañas de antes solo entienden 'auth') */
     const skipLb = !!b.nl;   /* el cliente pide el ranking solo 1 de cada 3 veces: menos comandos */
     const [r, info, lbs] = await Promise.all([userFromTok(b.tok), evInfo(!!(b.hc && (b.np | 0) >= PG_MIN_PLAYERS)), skipLb ? null : db('GET', 'lb')]);   /* en paralelo: menos tiempo de funcion */
     accrue(r, Date.now());
@@ -509,7 +516,8 @@ const actions = {
       else if (nowT >= info._nx) { await db('SET', 'pg:nx', String(nowT + PG_ROLL_MS), 'EX', 700); if (Math.random() < PG_P) info.pg = await pgStart(nowT); }
     }
     delete info._nx;
-    const jobs = [saveRec(r)];   /* el progreso se guarda siempre, incluso si el servidor esta cerrado */
+    const jobs = [saveRec(r)];
+    if (Array.isArray(b.cx) && b.cx.length) jobs.push(guardaFallos(r, b.cx).catch(() => {}));   /* solo cuando el juego de alguien se cerró o se recargó solo */   /* el progreso se guarda siempre, incluso si el servidor esta cerrado */
     if (!skipLb && (ch === 2 || (ch === 1 && nowT - lb.t > 25000))) { lb.t = nowT; jobs.push(db('SET', 'lb', JSON.stringify(lb))); }
     await Promise.all(jobs);
     const t = readTok(b.tok);
@@ -600,6 +608,12 @@ const actions = {
     if (!readTok(b.tok)) throw new Err('Sesión no válida. Inicia sesión de nuevo.', 'auth');
     const lb = lbParse(await db('GET', 'lb'));
     return { lb: { m: lb.m, p: lb.p, s: lb.s, r: lb.r } };
+  },
+  /* fallos registrados (solo el admin) */
+  async afallos(b) {
+    adminFromTok(b.tok);
+    const L = (await db('LRANGE', 'fallos', 0, FALLOS - 1)) || [];
+    return { fl: L.map(x => { try { return JSON.parse(x); } catch (e) { return null; } }).filter(Boolean) };
   },
   async hproof(b) { adminFromTok(b.tok); return { pr: signTok({ h: 1, exp: Date.now() + 60000 }) }; },
   async hchk(b) { const t = readTok(b.pr); return { ok: !!(t && t.h === 1) }; },
