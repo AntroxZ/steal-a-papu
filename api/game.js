@@ -1,5 +1,6 @@
 /* Steal a Papu - servidor de cuentas y progreso (Vercel Function, sin dependencias) */
 const crypto = require('crypto');
+const PSR = require('./_pase.js');   /* reglas del Pase Papu: las mismas que usa el juego */
 
 const DB_URL = process.env.KV_REST_API_URL || process.env.UPSTASH_REDIS_REST_URL;
 const DB_TOKEN = process.env.KV_REST_API_TOKEN || process.env.UPSTASH_REDIS_REST_TOKEN;
@@ -84,9 +85,9 @@ async function turnIce() {
 async function rmDead() { const t = await db('PTTL', 'rm'); return !(t > RM_STALE); }
 const okCode = c => typeof c === 'string' && /^[A-Za-z0-9]{3,16}$/.test(c);
 /* versión del cliente: si una pestaña vieja (otra versión) sigue abierta, se le pide recargar para que nunca haya dos versiones jugando en salas distintas */
-const CV = 8;
+const CV = 9;
 const FPRICE = [0, 0, 6800000000, 110000000000, 2400000000000, 46000000000000, 410000000000000, 3000000000000000], MAXF = 7, SLOTF = 10;
-const OPRICE = { bat: 200000000, push: 450000000, bomba: 2500000000, freezer: 5800000000, dance: 120000000000000, freddy: 240000000000000, perd: 100000000000000 }, MAXM = 1e27, START = 50000, NSLOT = 70, NSKIN = 12, TOKEN_DAYS = 30, MAX_DT = 25000;
+const OPRICE = { bat: 200000000, push: 450000000, bomba: 2500000000, freezer: 5800000000, dance: 120000000000000, freddy: 240000000000000, perd: 100000000000000, clon: 9000000000, mask: 16000000000, ng: 50000000000000, lh: 90000000000000 }, MAXM = 1e27, START = 50000, NSLOT = 70, NSKIN = 12, TOKEN_DAYS = 30, MAX_DT = 25000;
 
 async function db(...cmd) {
   const r = await fetch(DB_URL, { method: 'POST', headers: { Authorization: 'Bearer ' + DB_TOKEN, 'Content-Type': 'application/json' }, body: JSON.stringify(cmd) });
@@ -97,8 +98,8 @@ async function db(...cmd) {
 const ukey = u => 'u:' + u.toLowerCase();
 const emptySlots = () => Array(NSLOT).fill(-1);
 /* EXCLUSIVO: objetos que NUNCA se pierden al reiniciar progreso ni al hacer Rebirth (misma lista que el cliente) */
-const EXCLUSIVO = ['dance', 'freddy', 'perd'];
-const SOON = ['mask'];   /* en la tienda sin precio: PRÓXIMAMENTE */
+const EXCLUSIVO = ['dance', 'freddy', 'perd', 'sm', 'bb', 'oj', 'lp', 'tl', 'ng', 'lh'];
+const SOON = [];   /* en la tienda sin precio: PRÓXIMAMENTE */
 const ADMIN_TOOLS = ['bat', 'push', 'bomba', 'freezer', 'mask'];
 const ADMIN_KEEP = ['mask', 'clon'];   /* no estan en la tienda: la cuenta admin siempre las tiene */
 /* el admin recibe una vez todas las armas para probarlas; si hace Rebirth las pierde igual que todos */
@@ -107,7 +108,68 @@ const RETIRED = ['dance'];   /* ya no se vende; quien lo compró a tiempo lo con
 /* reinicio de progreso a cero (reiniciar cuenta o Rebirth): conserva siempre los objetos exclusivos */
 function resetProgress(r) {
   const keep = (Array.isArray(r.inv) ? r.inv : []).filter(i => EXCLUSIVO.includes(i));
-  r.slots = emptySlots(); r.fl = 1; r.dco = { o: [], c: 0, f: 0 }; r.inv = keep; r.held = -1; r.hpaid = 0; r.money = START; r.t = Date.now(); delete r.px;
+  r.slots = emptySlots(); r.hn = 0; r.fl = 1; r.dco = { o: [], c: 0, f: 0 }; r.inv = keep; r.held = -1; r.hpaid = 0; r.money = START; r.t = Date.now(); delete r.px;
+}
+/* ===== PASE PAPU Y MISIONES =====
+   r.ps = avance de la temporada (XP, nivel, misiones, diarias) · r.car = autos que tienes · r.rl = el que te toco en la ruleta · r.tk = Papu Tokens.
+   Nada de esto se pierde con un Rebirth. El juego avisa que paso (b.pe) y aqui se cuenta; lo que pasa en el servidor (colocar, robar, comprar, Rebirth, apuestas) se cuenta solo. No usa comandos extra: viaja en el sync de siempre */
+const RAR = [0,0,0,0,0,0,3,2,3,2,3,1,3,0,3,2,4,5,6,5,6,5,6,5,6,5,6,4,1,3,5,6,1,3,5,6,1,3,5,6,2,3,5,6,2,3,5,6,2,3,5,6,7,7,7,7,7,7,7,7,7,7,7,7,8,8,8,8,8,8,8,8,8,8,8,8];   /* categoria de cada Papu: 3 dorado, 5 diamante, 6 rainbow, 7 papudark, 8 divino */
+const ARMAS = ['bat', 'push', 'bomba', 'freezer', 'clon', 'mask'], NCAT = 71;
+const PCH = new WeakSet();   /* cuentas cuyo avance cambio en esta peticion: la respuesta lo incluye */
+function pase(r) {
+  if (!r.ps || r.ps.s !== PSR.S) { r.ps = PSR.nuevo(r.money); PCH.add(r); }
+  if (PSR.hoy(r.ps, Date.now())) { r.ps.v++; PCH.add(r); }
+  return r.ps;
+}
+const nCat = r => Object.keys(r.cat || {}).filter(l => +l >= 5 && +l <= MAXLVL).length;
+function daCosa(r, q) {
+  if (q === 'token') r.tk = (r.tk | 0) + 1;
+  else if (PSR.CARS.includes(q)) { const c = r.car || (r.car = []); if (!c.includes(q)) c.push(q); }
+  else if (PSR.DAN.includes(q)) { const iv = Array.isArray(r.inv) ? r.inv : (r.inv = []); if (!iv.includes(q)) iv.push(q); }
+}
+/* bolsas: un porcentaje de lo que cuesta tu proximo Rebirth */
+const bolsa = (r, q) => Math.round(REB[Math.min(r.rb | 0, REB.length - 1)].money * PSR.BOL[q]);
+function psPremios(r) { for (const [, , q] of PSR.premios(r.ps)) { if (PSR.BOL[q]) r.money = Math.min(MAXM, r.money + bolsa(r, q)); else daCosa(r, q); } }
+const psHecha = (r, id) => { const q = PSR.POR[id]; if (q && q.pr) q.pr.forEach(x => daCosa(r, x)); };
+function psEv(r, ...evs) {
+  const ps = pase(r), now = Date.now(), lis = []; let ch = 0;
+  for (const e of evs) ch |= PSR.aplica(ps, e, now, lis);
+  if (!ch) return 0;
+  lis.forEach(id => psHecha(r, id)); psPremios(r); ps.v++; PCH.add(r); return 1;
+}
+function psFin(r, q) { const ps = pase(r); ps.d.push(q.id); delete ps.m[q.id]; if (q.x) PSR.xp(ps, q.x); psHecha(r, q.id); psPremios(r); ps.v++; PCH.add(r); }
+/* avisos que manda el juego: cada tipo tiene un minimo de segundos entre uno y otro, y los de distancia o tiempo no pueden pasar del tiempo real */
+const PS_MIN = { rc: 40, o1: 20, o2: 12, tz: 6, tf: 6, tt: 30, sk: 6, fn: 10, lp: 6, sp: 2, pu: 90 };
+function psLote(r, b) {
+  if (!Array.isArray(b.pe) || !b.pe.length) return;
+  const ps = pase(r), id = String(b.pq || '').slice(0, 16), now = Date.now(), lt = ps.lt || (ps.lt = {});
+  if (id && ps.q === id) { PCH.add(r); return; }   /* ya se habia contado (la respuesta no te llego) */
+  const L = [];
+  for (const x of b.pe.slice(0, 60)) {
+    const e = PSR.limpia(x); if (!e) continue;
+    if (!process.env.PS_LIBRE) {
+      const dt = (now - (lt[e.k] || 0)) / 1000;
+      if (PS_MIN[e.k] && dt < PS_MIN[e.k]) continue;
+      if (e.k === 'km') { e.n = Math.min(e.n, Math.floor(95 * Math.min(dt, 180)) + 300); }
+      else if (e.k === 'ot' || e.k === 'is') e.n = Math.min(e.n, Math.floor(Math.min(dt, 1200)) + 15);
+    }
+    lt[e.k] = now; L.push(e);
+  }
+  if (id) ps.q = id;
+  if (L.length) psEv(r, ...L);
+}
+/* ya juntaste el doble de lo que tenias al empezar */
+function psDinero(r) { const ps = pase(r); if (!ps.d.includes('l10') && r.money >= 2 * Math.max(ps.m0 || 0, START)) psEv(r, { k: 'x2' }); }
+/* ¿que misiones ya no se pueden cumplir? */
+function psCtx(r) {
+  const iv = Array.isArray(r.inv) ? r.inv : [], o = (r.dco && r.dco.o) || [], c = r.car || [];
+  return { rbMax: (r.rb | 0) >= REB.length, faltan: NCAT - nCat(r), armas: ARMAS.every(i => iv.includes(i)), todo: (r.fl || 1) >= MAXF && Object.keys(OPRICE).every(i => RETIRED.includes(i) || iv.includes(i)) && Object.keys(PSR.CPR).every(i => c.includes(i)) && DPRICE.every((p, i) => !i || o.includes(i)) };
+}
+/* un Papu entro a tu base: nu = es nuevo (comprado, robado, recogido o ganado), no uno que solo moviste */
+function psPapu(r, lvl, slot, nu, reg) {
+  const p = Math.floor(slot / SLOTF) * SLOTF, E = [{ k: 'pl', nu: nu ? 1 : 0, ra: RAR[lvl] || 0, fu: r.slots.slice(p, p + SLOTF).every(l => l >= 0) ? 1 : 0 }];
+  if (reg) E.push({ k: 'cn', n: 1 });
+  psEv(r, ...E);
 }
 /* mult de Rebirth: nivel r.rb (0..10) */
 const rbMult = r => REBM[Math.max(0, Math.min(20, r.rb | 0))] || 1;
@@ -181,7 +243,7 @@ async function betUnpop(r, mine) { for (const it of mine) { const k = it._k; del
 function betTake(r, it, out) {
   out.n++;
   if (it.k === 'm') { r.money = Math.min(MAXM, r.money + it.a); out.m += it.a; }
-  else if (betPlace(r, it.l)) out.got.push(it.l); else { betGuarda(r, it.l); out.wait.push(it.l); }
+  else { const reg = !(r.cat && r.cat[it.l]); if (betPlace(r, it.l)) { out.got.push(it.l); psPapu(r, it.l, r.slots.indexOf(it.l), 1, reg); } else { betGuarda(r, it.l); out.wait.push(it.l); } }
 }
 /* recupera su propia apuesta (sale de la custodia) */
 function betSuya(r, e, out) { if (e.k === 'm') r.money = Math.min(MAXM, r.money + e.a); else if (!betPlace(r, e.l, e.s)) { betGuarda(r, e.l); if (out) out.wait.push(e.l); } }
@@ -227,7 +289,8 @@ function accrue(r, now) {
   let inc = 0; r.slots.forEach(l => { if (l >= 0) inc += INC[l] || 0; });
   r.money = Math.min(MAXM, r.money + inc * rbMult(r) * dt); r.t = now; r.seen = now; r.off = 0;
 }
-const view = r => ({ esc: r.esc ? { rid: r.esc.rid, k: r.esc.k, a: r.esc.a || 0, l: r.esc.l == null ? -1 : r.esc.l } : null, rb: r.rb | 0, sk: r.sk | 0, nick: r.nick, skin: r.skin, money: Math.round(r.money * 100) / 100, slots: r.slots, aid: r.aid, held: r.held == null ? -1 : r.held, cat: r.cat || {}, deco: decoView(r), inv: Array.isArray(r.inv) ? r.inv : [], vol: r.vol || null, dw: r.dw || null, px: (r.px || []).length, cmd: (r.cmd && Date.now() - r.cmd.ts < 90000) ? { id: r.cmd.id, on: r.cmd.on, age: Date.now() - r.cmd.ts } : null });
+const psVista = ps => { const o = Object.assign({}, ps); delete o.lt; return o; };
+const view = r => Object.assign({ car: r.car || [], rl: r.rl || '', tk: isAdminUser(r.user) ? -1 : r.tk | 0 }, PCH.has(r) && r.ps ? { ps: psVista(r.ps) } : null, { esc: r.esc ? { rid: r.esc.rid, k: r.esc.k, a: r.esc.a || 0, l: r.esc.l == null ? -1 : r.esc.l } : null, rb: r.rb | 0, sk: r.sk | 0, nick: r.nick, skin: r.skin, money: Math.round(r.money * 100) / 100, slots: r.slots, aid: r.aid, held: r.held == null ? -1 : r.held, cat: r.cat || {}, deco: decoView(r), inv: Array.isArray(r.inv) ? r.inv : [], vol: r.vol || null, dw: r.dw || null, px: (r.px || []).length, cmd: (r.cmd && Date.now() - r.cmd.ts < 90000) ? { id: r.cmd.id, on: r.cmd.on, age: Date.now() - r.cmd.ts } : null });
 function decoView(r) { const d = r.dco || {}; return { o: Array.isArray(d.o) ? d.o : [], c: d.c | 0, f: d.f ? 1 : 0, n: r.fl || 1 }; }
 /* catálogo (bitácora): primera vez que colocaste cada Papu en tu base. Los Papus que ya tenías puestos antes del catálogo se anotan una sola vez */
 function touchCat(r) {
@@ -368,6 +431,7 @@ const actions = {
     await ensureAid(r);
     await db('SADD', 'users', user.toLowerCase());
     if (!VC_OFF) await db('HDEL', 'vc', user.toLowerCase());
+    pase(r); PCH.add(r);
     return { tok: signTok({ u: user, sid, exp: Date.now() + TOKEN_DAYS * 864e5 }), st: view(r) };
   },
   /* paso previo al registro: pide el código de verificación (llega al panel del admin) */
@@ -402,7 +466,7 @@ const actions = {
       if (!safeEq(pass, ADMIN_PASS)) { await fail(user); throw new Err('Usuario o contraseña incorrectos.'); }
       const r = await adminRec();
       r.sid = crypto.randomBytes(9).toString('base64url'); r.kk = 0; r.t = Date.now(); r.seen = r.t; r.off = 0; r.lin = r.t;
-      settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r);
+      settleHeld(r); touchCat(r); adminGift(r); pase(r); PCH.add(r); await ensureAid(r);
       await db('SADD', 'users', ADMIN_USER.toLowerCase());
       const pz = await saveSweep(r);
       return { admin: true, tok: signTok({ u: r.user, sid: r.sid, adm: 1, exp: Date.now() + 7 * 864e5 }), st: view(r), ...pz, ...(await evInfo()) };
@@ -412,7 +476,7 @@ const actions = {
     if (await isClosed()) throw new Err(CLOSED_MSG, 'closed');
     if ((await evBusy()) && !(r.seen && Date.now() - r.seen < EV_REJOIN_MS)) throw new Err(EV_BLOCK, 'event');   /* quien ya estaba jugando y se cayó puede volver; las cuentas que llevaban rato fuera no
     r.sid = crypto.randomBytes(9).toString('base64url'); r.kk = 0; r.t = Date.now(); r.seen = r.t; r.off = 0; r.lin = r.t; /* sin ingresos mientras estuviste fuera */
-    settleHeld(r); touchCat(r); await ensureAid(r);
+    settleHeld(r); touchCat(r); pase(r); PCH.add(r); await ensureAid(r);
     const pz = await saveSweep(r);
     return { tok: signTok({ u: r.user, sid: r.sid, exp: Date.now() + TOKEN_DAYS * 864e5 }), st: view(r), ...pz, ...(await evInfo()) };
   },
@@ -422,19 +486,20 @@ const actions = {
     if (!(t && t.adm) && await isClosed()) throw new Err(CLOSED_MSG, 'closed');
     if (!(t && t.adm) && await evBusy()) { const rr = await userFromTok(b.tok).catch(() => null); if (!(rr && rr.seen && Date.now() - rr.seen < EV_REJOIN_MS)) throw new Err(EV_BLOCK, 'event'); }   /* reconexión: si estabas jugando hace menos de 2 min (se cayó la sala por lag) puedes volver */
     const r = await userFromTok(b.tok);
-    r.t = Date.now(); r.seen = r.t; r.off = 0; settleHeld(r); touchCat(r); adminGift(r); await ensureAid(r); const pz = await saveSweep(r);
+    r.t = Date.now(); r.seen = r.t; r.off = 0; settleHeld(r); touchCat(r); adminGift(r); pase(r); PCH.add(r); await ensureAid(r); const pz = await saveSweep(r);
     return { tok: b.tok, st: view(r), ...pz, ...(t && t.adm ? { admin: true } : {}), ...(await evInfo()) };
   },
   /* la pestaña se cerro o el navegador paso al fondo: se guarda el progreso y se marca fuera de linea al instante (una sola peticion, solo al salir) */
   async away(b) {
     if (okCode(b.hc) && readTok(b.tok) && (await db('GET', 'rm')) === b.hc) await db('DEL', 'rm');   /* el anfitrión se fue solo: la sala queda libre al instante */
-    const r = await userFromTok(b.tok); accrue(r, Date.now()); r.off = 1; r.mob = b.mob ? 1 : 0; await saveRec(r); return { ok: true };
+    const r = await userFromTok(b.tok); accrue(r, Date.now()); psLote(r, b); r.off = 1; r.mob = b.mob ? 1 : 0; await saveRec(r); return { ok: true };
   },
   async sync(b) {
     if (b.cv !== CV && !process.env.NO_CV_CHECK) throw new Err('Hay una versión nueva del juego. Recargando…', 'auth');
     const skipLb = !!b.nl;   /* el cliente pide el ranking solo 1 de cada 3 veces: menos comandos */
     const [r, info, lbs] = await Promise.all([userFromTok(b.tok), evInfo(!!(b.hc && (b.np | 0) >= PG_MIN_PLAYERS)), skipLb ? null : db('GET', 'lb')]);   /* en paralelo: menos tiempo de funcion */
     accrue(r, Date.now());
+    pase(r); psLote(r, b); psDinero(r); if (b.pv !== undefined && b.pv !== r.ps.v) PCH.add(r);   /* avance del pase: viaja aqui mismo */
     const lb = skipLb ? null : lbParse(lbs), ch = skipLb ? 0 : lbApply(lb, r), nowT = Date.now();
     const tk = readTok(b.tok), hc = okCode(b.hc) ? b.hc : null;
     if (hc && (!info.rc || info.rc === hc || (tk && tk.adm && await rmDead()))) { info.rc = hc; await db('SET', 'rm', hc, 'EX', RM_TTL); }   /* el admin siempre manda: su sala reemplaza a cualquier otra */
@@ -458,7 +523,7 @@ const actions = {
     if (!Number.isInteger(lvl) || lvl < 5 || lvl > MAXLVL) throw new Err('Jugada no válida.', 'bad');
     if (r.held >= 0) { await saveRec(r); throw Object.assign(new Err('Ya llevas un Papu.', 'bad'), { st: view(r) }); }
     if (r.money < PRICE[lvl]) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); }
-    r.money -= PRICE[lvl]; r.held = lvl; r.hpaid = PRICE[lvl];
+    r.money -= PRICE[lvl]; r.held = lvl; r.hpaid = PRICE[lvl]; r.hn = 1; psEv(r, { k: 'by', ra: RAR[lvl] || 0 });
     await saveRec(r); return { st: view(r) };
   },
   /* colocar en tu base el Papu que llevas (comprado, recogido del suelo o robado) */
@@ -469,8 +534,10 @@ const actions = {
     if (lvl == null || lvl < 0) { await saveRec(r); throw Object.assign(new Err('No llevas ningún Papu.', 'bad'), { st: view(r) }); }
     const cur = r.slots[slot];
     if (cur >= 0 && INC[lvl] <= INC[cur]) { await saveRec(r); throw Object.assign(new Err('Ese lugar ya tiene uno igual o mejor.', 'bad'), { st: view(r) }); }
+    const reg = !(r.cat && r.cat[lvl]), nu = r.hn;
     r.slots[slot] = lvl; r.held = -1; r.hpaid = 0;
     touchCat(r); if (!r.cat[lvl]) r.cat[lvl] = Date.now();
+    r.hn = 0; psPapu(r, lvl, slot, nu, reg);
     await saveRec(r); return { st: view(r) };
   },
   /* el Papu cae al suelo (aturdido): se puede recoger durante unos segundos */
@@ -478,7 +545,7 @@ const actions = {
     const r = await userFromTok(b.tok); accrue(r, Date.now());
     const gid = String(b.gid || '');
     if (!/^[a-z0-9]{4,12}$/.test(gid)) throw new Err('Jugada no válida.', 'bad');
-    if (r.held >= 0) { await db('SET', 'g:' + gid, String(r.held), 'EX', b.p ? 86400 : b.q ? 4 : 14);   /* b.p: Papu sacado de una base y soltado por un ladrón: se queda en el suelo hasta que alguien lo agarre */ r.held = -1; r.hpaid = 0; }
+    if (r.held >= 0) { await db('SET', 'g:' + gid, String(r.held) + (r.hn ? '' : 'm'), 'EX', b.p ? 86400 : b.q ? 4 : 14);   /* b.p: Papu sacado de una base y soltado por un ladrón: se queda en el suelo hasta que alguien lo agarre */ r.held = -1; r.hpaid = 0; }
     await saveRec(r); return { st: view(r) };
   },
   async pick(b) {
@@ -487,7 +554,7 @@ const actions = {
     if (!/^[a-z0-9]{4,12}$/.test(gid) || r.held >= 0) { await saveRec(r); return { ok: false, st: view(r) }; }
     const v = await db('GETDEL', 'g:' + gid);
     if (v == null) { await saveRec(r); return { ok: false, st: view(r) }; }
-    r.held = +v; r.hpaid = 0;
+    r.held = parseInt(v, 10); r.hpaid = 0; r.hn = /m$/.test(v) ? 0 : 1;   /* m = solo lo estabas moviendo: no cuenta como nuevo */
     try { await saveRec(r); } catch (e) { if (e instanceof Conflict) await db('SET', 'g:' + gid, v, 'EX', 60); throw e; }
     return { ok: true, lvl: r.held, st: view(r) };
   },
@@ -506,7 +573,7 @@ const actions = {
     const lvl = v.slots[slot];
     if (lvl == null || lvl < 0) { await saveRec(r); return { ok: false, st: view(r) }; }
     v.slots[slot] = -1;
-    r.held = lvl; r.hpaid = 0; r.sc = (r.sc || 0) + 1; await saveRec(v, r);   /* un robo más para la tabla de clasificación */
+    r.held = lvl; r.hpaid = 0; r.hn = 1; r.sc = (r.sc || 0) + 1; psEv(r, { k: 'ro' }); await saveRec(v, r);   /* un robo más para la tabla de clasificación */
     return { ok: true, lvl, st: view(r) };
   },
   /* traspaso de anfitrion: el admin pide una prueba corta y el anfitrion actual la verifica (la prueba no sirve para nada mas) */
@@ -544,7 +611,7 @@ const actions = {
     if (r.held >= 0) { await saveRec(r); throw Object.assign(new Err('Ya llevas un Papu.', 'bad'), { st: view(r) }); }
     const lvl = r.slots[slot];
     if (lvl == null || lvl < 0) { await saveRec(r); return { ok: false, st: view(r) }; }
-    r.slots[slot] = -1; r.held = lvl; r.hpaid = 0; await saveRec(r);
+    r.slots[slot] = -1; r.held = lvl; r.hpaid = 0; r.hn = 0; await saveRec(r);
     return { ok: true, lvl, st: view(r) };
   },
   /* eliminar un Papu de tu base (sin reembolso) */
@@ -563,7 +630,7 @@ const actions = {
     const d = r.dco || (r.dco = { o: [], c: 0, f: 0 });
     if (d.o.includes(id)) { await saveRec(r); throw Object.assign(new Err('Ya lo compraste.', 'bad'), { st: view(r) }); }
     if (r.money < DPRICE[id]) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); }
-    r.money -= DPRICE[id]; d.o.push(id);
+    r.money -= DPRICE[id]; d.o.push(id); psEv(r, { k: 'sh' });
     await saveRec(r); return { st: view(r) };
   },
   /* objetos (inventario): se compran una sola vez */
@@ -582,7 +649,7 @@ const actions = {
     const inv = Array.isArray(r.inv) ? r.inv : (r.inv = []);
     if (inv.includes(id)) { await saveRec(r); throw Object.assign(new Err('Ya lo compraste.', 'bad'), { st: view(r) }); }
     if (r.money < OPRICE[id]) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); }
-    r.money -= OPRICE[id]; inv.push(id);
+    r.money -= OPRICE[id]; inv.push(id); psEv(r, { k: 'sh', a: ARMAS.includes(id) ? 1 : 0 });
     await saveRec(r); return { st: view(r) };
   },
   /* ajustes de sonido por cuenta */
@@ -620,7 +687,7 @@ const actions = {
     if (n >= MAXF) { await saveRec(r); throw Object.assign(new Err('Tu base ya tiene todos los pisos.', 'bad'), { st: view(r) }); }
     if (Number.isInteger(b.n) && b.n !== n + 1) { await saveRec(r); throw Object.assign(new Err('Compra los pisos en orden.', 'bad'), { st: view(r) }); }
     if (r.money < FPRICE[n + 1]) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); }
-    r.money -= FPRICE[n + 1]; r.fl = n + 1;
+    r.money -= FPRICE[n + 1]; r.fl = n + 1; psEv(r, { k: 'sh' });
     await saveRec(r); return { st: view(r) };
   },
   /* REBIRTH: necesitas el dinero y los Papus del siguiente nivel en tu base; se reinicia todo menos lo exclusivo y subes el multiplicador */
@@ -629,13 +696,63 @@ const actions = {
     const n = (r.rb | 0) + 1;
     if (n > REB.length) { await saveRec(r); throw Object.assign(new Err('Ya completaste todos los Rebirth.', 'bad'), { st: view(r) }); }
     if (Number.isInteger(b.n) && b.n !== n) { await saveRec(r); throw Object.assign(new Err('Haz los Rebirth en orden.', 'bad'), { st: view(r) }); }
+    if (b.tk) {   /* PAPU TOKEN: te regala el siguiente Rebirth. No pide nada y no te quita nada */
+      if (!isAdminUser(r.user)) { if ((r.tk | 0) < 1) { await saveRec(r); throw Object.assign(new Err('No tienes Papu Tokens.', 'bad'), { st: view(r) }); } r.tk = (r.tk | 0) - 1; }
+      r.rb = n; r.rbt = Date.now(); psEv(r, { k: 'rb' });
+      await saveRec(r); return { st: view(r) };
+    }
     if (r.esc) { await saveRec(r); throw Object.assign(new Err('Tienes una apuesta en curso: espera a que termine para hacer Rebirth.', 'bad'), { st: view(r) }); }
     const L = REB[n - 1];
     if (r.money < L.money) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero para el Rebirth.', 'bad'), { st: view(r) }); }
     const cnt = {}; r.slots.forEach(l => { if (l >= 0) cnt[l] = (cnt[l] || 0) + 1; });
     if (!L.papus.every(([l, q]) => (cnt[l] || 0) >= q)) { await saveRec(r); throw Object.assign(new Err('Te faltan Papus en tu base para este Rebirth.', 'bad'), { st: view(r) }); }
-    settleHeld(r); resetProgress(r); r.rb = n; r.rbt = Date.now();
+    settleHeld(r); resetProgress(r); r.rb = n; r.rbt = Date.now(); psEv(r, { k: 'rb' });
     await saveRec(r); return { st: view(r) };
+  },
+  /* ===== PASE PAPU ===== */
+  /* avisos del juego que no esperan al siguiente sync (acabaste una partida, te sentaste en el bar...) */
+  async pev(b) { const r = await userFromTok(b.tok); accrue(r, Date.now()); pase(r); psLote(r, b); psDinero(r); await saveRec(r); return { st: view(r) }; },
+  /* la ruleta del auto: una sola vez; el resultado queda guardado en cuanto giras */
+  async rulet(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now()); pase(r);
+    if (!r.rl) { r.rl = PSR.RUL[crypto.randomInt(0, PSR.RUL.length)]; daCosa(r, r.rl); psEv(r, { k: 'rl' }); }
+    await saveRec(r); return { rl: r.rl, st: view(r) };
+  },
+  /* comprar el pase pagado: conservas tu nivel y recibes al momento lo de los niveles que ya subiste */
+  async pcom(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now()); const ps = pase(r);
+    if (ps.p) { await saveRec(r); throw Object.assign(new Err('Ya tienes el Pase Papu.', 'bad'), { st: view(r) }); }
+    if (!isAdminUser(r.user)) { if (r.money < PSR.PRECIO) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); } r.money -= PSR.PRECIO; }
+    ps.p = 1; psPremios(r); ps.v++; PCH.add(r); await saveRec(r); return { ok: true, st: view(r) };
+  },
+  /* cobrar una mision: el catalogo completo, o una que ya es imposible de cumplir */
+  async pcob(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now()); const ps = pase(r), q = PSR.POR[String(b.id || '')];
+    if (!q || q.soon || ps.d.includes(q.id)) { await saveRec(r); throw Object.assign(new Err('Esa misión ya está cobrada.', 'bad'), { st: view(r) }); }
+    if (!(q.k === 'cat' ? nCat(r) >= NCAT : PSR.imposible(q, ps.m[q.id], psCtx(r)))) { await saveRec(r); throw Object.assign(new Err('Todavía no cumples esa misión.', 'bad'), { st: view(r) }); }
+    psFin(r, q); await saveRec(r); return { ok: true, st: view(r) };
+  },
+  /* comprar un auto */
+  async cbuy(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now());
+    const id = String(b.id || ''), pr = PSR.CPR[id]; if (!pr) throw new Err('Jugada no válida.', 'bad');
+    if ((r.car || []).includes(id)) { await saveRec(r); throw Object.assign(new Err('Ya lo compraste.', 'bad'), { st: view(r) }); }
+    if (r.money < pr) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); }
+    r.money -= pr; daCosa(r, id); psEv(r, { k: 'sh' });
+    await saveRec(r); return { st: view(r) };
+  },
+  /* pruebas: SOLO la cuenta admin, y solo sobre su propia cuenta */
+  async padm(b) {
+    adminFromTok(b.tok); const r = await userFromTok(b.tok); accrue(r, Date.now()); let ps = pase(r); const id = String(b.id || ''), q = PSR.POR[id], di = /^d(\d+)$/.exec(id);
+    if (b.op === 'si') {   /* completar */
+      if (q) { if (!ps.d.includes(id)) psFin(r, q); }
+      else if (di && PSR.diarias(ps.dy).includes(+di[1]) && !ps.dn.includes(+di[1])) { ps.dn.push(+di[1]); delete ps.dm[di[1]]; PSR.xp(ps, PSR.DXP); psPremios(r); }
+    } else if (b.op === 'no') {   /* reiniciar */
+      if (q) { ps.d = ps.d.filter(x => x !== id); delete ps.m[id]; } else if (di) { ps.dn = ps.dn.filter(x => x !== +di[1]); delete ps.dm[di[1]]; }
+    } else if (b.op === 'niv') { const n = PSR.nivel(ps.x); if (n < PSR.NV) ps.x = PSR.ACU[n + 1]; psPremios(r); }   /* subir un nivel */
+    else if (b.op === 'cero') { const p = b.p ? 0 : ps.p; ps = r.ps = PSR.nuevo(r.money); ps.v = (b.v | 0) + 1; ps.p = p; PSR.hoy(ps, Date.now()); }   /* todo el pase desde cero */
+    else if (b.op === 'rul') r.rl = '';   /* volver a girar la ruleta */
+    ps.v++; PCH.add(r); await saveRec(r); return { ok: true, st: view(r) };
   },
   /* ===== APUESTAS (Papu Kart, Obby, Suika, Papu-Tazos y Night Funky) =====
      betlock: al confirmar, el servidor retira del jugador el dinero o el Papu apostado (queda en custodia).
@@ -714,7 +831,7 @@ const actions = {
     const L = O.filter(o => o.ok), fal = O.length - L.length, sel = L.find(o => b.f && o.f === b.f) || ((b.auto === 2 || b.auto && !fal) ? betMejor(L) : null);
     if (!sel && (O.length || b.auto !== 2)) { e.c = 1; if (b.f) e.cf = String(b.f).slice(0, 16); await betUnpop(r, mine); await saveRec(r); return { ok: false, wait: true, opts: O, fal, st: view(r) }; }
     const out = { m: 0, got: [], wait: [], n: 0 }, recs = [r];
-    r.esc = null; betSuya(r, e, out); if (sel) betTake(r, sel, out);
+    r.esc = null; betSuya(r, e, out); if (sel) { betTake(r, sel, out); psEv(r, { k: 'ap' }); }   /* llevarte una recompensa tambien cuenta como apuesta ganada */
     for (const aid in V) { const v = V[aid], x = v.esc; if (!betFuera(v, now)) continue; v.lp = { rid: b.rid, a: x.a || 0 }; v.esc = null; if (BET_RESTO === 'dueno' && !(sel && sel.f === aid)) betSuya(v, x); recs.push(v); }
     if (BET_RESTO === 'dueno') await betDevuelve(mine.filter(it => !(sel && it.f === sel.f)), recs);
     r.lc = { rid: b.rid, m: out.m, got: out.got, wait: out.wait, back: 1, n: out.n, draw: 0, pk: sel ? sel.f : '', e: { k: e.k, a: e.a || 0 } };
@@ -750,6 +867,7 @@ const actions = {
       r.esc = null; out.back = true; betSuya(r, e, out);
     }
     for (const it of take) betTake(r, it, out);
+    if (take.length && !out.draw && !(lc && lc.n > 0)) psEv(r, { k: 'ap' });   /* mision: ganar apuestas */
     r.lc = { rid: b.rid, m: out.m, got: out.got, wait: out.wait, back: out.back ? 1 : 0, n: out.n, draw: out.draw, e: { k: own.k, a: own.a || 0 } };
     try { await saveRec(...recs); } catch (er) { await betUnpop(r, mine); throw er; }
     if (out.back && e) await db('DEL', 'bl:' + b.rid + ':' + r.aid);
