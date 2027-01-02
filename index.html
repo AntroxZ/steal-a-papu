@@ -15758,7 +15758,10 @@ function hlScreen(){if(_hlScr)return _hlScr;const c=document.createElement('canv
   const t=new THREE.CanvasTexture(c);return _hlScr=new THREE.MeshBasicMaterial({map:t,side:THREE.DoubleSide})}
 let _hlGl=null;const hlGlowT=()=>{if(_hlGl)return _hlGl;const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.55)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return _hlGl=new THREE.CanvasTexture(c)};
 function hlMesh(o){const T=mdlGet('heli'),d=T.d,M=hlMats(T);o.hd=!!(CARQ.hd&&carHDReady('heli'));o.ms&&o.ms.forEach(m=>m.parent&&m.parent.remove(m));o.ms=[];
-  T.geos.forEach((geo,k)=>{const me=d.meshes[k],m=new THREE.Mesh(geo,M[me.m]);if(d.mats[me.m].a)m.renderOrder=6;(me.w>=0?o.P[me.w]:o.body).add(m);o.ms.push(m)})}
+  T.geos.forEach((geo,k)=>{const me=d.meshes[k],m=new THREE.Mesh(geo,M[me.m]);if(d.mats[me.m].a)m.renderOrder=6;(me.w>=0?o.P[me.w]:o.body).add(m);o.ms.push(m)});hlAsp(o)}
+/* el disco de las aspas al girar: del tamano real de las helices y con su estela pegada a ellas */
+function hlAsp(o){if(!o.d1)return;const T=mdlGet('heli');if(!T.asp){const A=T.asp=[[0,0],[0,0]];T.geos.forEach((geo,k)=>{const w=T.d.meshes[k].w;if(w!==0&&w!==1)return;const p=geo.attributes.position;for(let i=0;i<p.count;i++){const a=w?p.getZ(i):p.getX(i),b=w?p.getY(i):p.getZ(i),d=a*a+b*b;if(d>A[w][0]){A[w][0]=d;A[w][1]=Math.atan2(b,a)}}});A.forEach(q=>{q[0]=Math.sqrt(q[0])})}
+  const[m,c]=T.asp;if(m[0]){const k=m[0]*1.012/o.mt.R;o.d1.scale.set(k,-k,1);o.d1.rotation.set(-Math.PI/2,0,-m[1])}if(c[0]){const k=c[0]*1.02/o.mt.TR;o.d2.scale.set(k,k,1)}}
 function hlBuild(){
   carsLights();if(CARQ.hd&&!carHDReady('heli'))carHDLoad('heli');
   const d=mdlGet('heli').d,mt=d.meta,g=new THREE.Group(),body=new THREE.Group();g.add(body);g.userData.dyn=1;
@@ -15766,7 +15769,7 @@ function hlBuild(){
   const o={g,body,P,id:'heli',heli:1,mt,wheels:[],flames:[],brake:[],k:1,hl:4.2,hw:2.2,rpm:0,dop:1,ra:Math.random()*6,L:[]};hlMesh(o);
   /* discos de las aspas girando */
   const D=(r,op)=>new THREE.Mesh(new THREE.CircleGeometry(r,48),new THREE.MeshBasicMaterial({map:hlDisc(),transparent:true,opacity:0,depthWrite:false,side:THREE.DoubleSide,fog:true}));
-  o.d1=D(mt.R);o.d1.rotation.x=-Math.PI/2;o.d1.position.y=.06;o.d1.renderOrder=7;P[0].add(o.d1);o.d2=D(mt.TR);o.d2.rotation.y=Math.PI/2;o.d2.renderOrder=7;P[1].add(o.d2);
+  o.d1=D(mt.R);o.d1.rotation.x=-Math.PI/2;o.d1.position.y=.06;o.d1.renderOrder=7;P[0].add(o.d1);o.d2=D(mt.TR);o.d2.rotation.y=Math.PI/2;o.d2.renderOrder=7;P[1].add(o.d2);hlAsp(o);
   /* pantallas del tablero */
   const s=new THREE.Mesh(new THREE.PlaneGeometry(2.5,.5),hlScreen());s.position.set(mt.dash[0],mt.dash[1],mt.dash[2]);s.rotation.set(-.42,Math.PI,0,'YXZ');body.add(s);
   /* luces de navegacion, estrobo y neones de los costados */
