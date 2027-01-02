@@ -118,7 +118,7 @@ const ARMAS = ['bat', 'push', 'bomba', 'freezer', 'clon', 'mask'], NCAT = 71;
 const PCH = new WeakSet();   /* cuentas cuyo avance cambio en esta peticion: la respuesta lo incluye */
 function pase(r) {
   if (!r.ps || r.ps.s !== PSR.S) { r.ps = PSR.nuevo(r.money); PCH.add(r); }
-  if (PSR.hoy(r.ps, Date.now())) { r.ps.v++; PCH.add(r); }
+  if (PSR.hoy(r.ps, Date.now()) | PSR.vence(r.ps, Date.now())) { r.ps.v++; PCH.add(r); }
   return r.ps;
 }
 const nCat = r => Object.keys(r.cat || {}).filter(l => +l >= 5 && +l <= MAXLVL).length;
@@ -129,7 +129,9 @@ function daCosa(r, q) {
 }
 /* bolsas: un porcentaje de lo que cuesta tu proximo Rebirth */
 const bolsa = (r, q) => Math.round(REB[Math.min(r.rb | 0, REB.length - 1)].money * PSR.BOL[q]);
-function psPremios(r) { for (const [, , q] of PSR.premios(r.ps)) { if (PSR.BOL[q]) r.money = Math.min(MAXM, r.money + bolsa(r, q)); else daCosa(r, q); } }
+/* subir de nivel solo abre los premios; se entregan cuando los reclamas (prec). La bolsa se calcula con tu Rebirth de ese momento */
+function psPremios(r) { PSR.premios(r.ps, Date.now()); }
+function psDa(r, q) { if (PSR.BOL[q]) { const a = bolsa(r, q); r.money = Math.min(MAXM, r.money + a); return a; } daCosa(r, q); return 0; }
 const psHecha = (r, id) => { const q = PSR.POR[id]; if (q && q.pr) q.pr.forEach(x => daCosa(r, x)); };
 function psEv(r, ...evs) {
   const ps = pase(r), now = Date.now(), lis = []; let ch = 0;
@@ -732,12 +734,18 @@ const actions = {
     if (!r.rl) { r.rl = PSR.RUL[crypto.randomInt(0, PSR.RUL.length)]; daCosa(r, r.rl); psEv(r, { k: 'rl' }); }
     await saveRec(r); return { rl: r.rl, st: view(r) };
   },
-  /* comprar el pase pagado: conservas tu nivel y recibes al momento lo de los niveles que ya subiste */
+  /* comprar el pase pagado: conservas tu nivel y se abren los premios de los niveles que ya subiste */
   async pcom(b) {
     const r = await userFromTok(b.tok); accrue(r, Date.now()); const ps = pase(r);
     if (ps.p) { await saveRec(r); throw Object.assign(new Err('Ya tienes el Pase Papu.', 'bad'), { st: view(r) }); }
     if (!isAdminUser(r.user)) { if (r.money < PSR.PRECIO) { await saveRec(r); throw Object.assign(new Err('No te alcanza el dinero.', 'bad'), { st: view(r) }); } r.money -= PSR.PRECIO; }
     ps.p = 1; psPremios(r); ps.v++; PCH.add(r); await saveRec(r); return { ok: true, st: view(r) };
+  },
+  /* reclamar un premio del pase (id = 'g10.m', 'p20.mclaren'...) */
+  async prec(b) {
+    const r = await userFromTok(b.tok); accrue(r, Date.now()); const ps = pase(r), id = String(b.id || '').slice(0, 24), ve = (ps.xv || []).includes(id), q = PSR.reclama(ps, id, Date.now());
+    if (!q) { await saveRec(r); PCH.add(r); throw Object.assign(new Err(ve ? 'Ese premio ya venció: tenías 24 horas para reclamarlo.' : 'Ese premio ya no está por reclamar.', 'bad'), { st: view(r) }); }
+    const a = psDa(r, q); ps.v++; PCH.add(r); psDinero(r); await saveRec(r); return { ok: true, q, a, st: view(r) };
   },
   /* cobrar una mision: el catalogo completo, o una que ya es imposible de cumplir */
   async pcob(b) {

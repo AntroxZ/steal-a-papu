@@ -154,9 +154,16 @@ function cuenta(q,v,hecha){
   const a=lleva(q,v);return[q.u?Math.floor(a/q.u*10+1e-6)/10:Math.min(a,q.n),q.n]}
 /* 0 a 1, para la barra */
 function avance(q,v,hecha){if(hecha)return 1;if(q.k==='p')return q.ps.reduce((a,p,i)=>a+Math.min(1,lleva(p,v&&v[i])/meta(p)),0)/q.ps.length;return Math.min(1,lleva(q,v)/meta(q))}
-/* ---------- estado de la cuenta: x XP, p pase pagado, d misiones hechas, m avance, g/gp hasta que nivel ya se entregaron premios; dy dia, dm avance de las diarias, dn hechas, dx XP de partidas de hoy, fm minijuegos ya jugados hoy, is segundos en la isla, m0 dinero al empezar ---------- */
-const nuevo=m0=>({s:S,v:1,x:0,p:0,g:0,gp:0,d:[],m:{},dy:0,dm:{},dn:[],dx:0,fm:0,is:0,m0:Math.max(0,Math.floor(m0||0))});
-const impulso=ps=>{if(!ps.p)return 0;const n=nivel(ps.x);let k=0;for(const l in PG)if(+l<=n&&PG[l].includes('x'))k++;return k/10};
+/* ---------- estado de la cuenta: x XP, p pase pagado, d misiones hechas, m avance, g/gp hasta que nivel ya se abrieron premios, pe premios por reclamar (cuando vencen, 0 = nunca), xv los que vencieron sin reclamar; dy dia, dm avance de las diarias, dn hechas, dx XP de partidas de hoy, fm minijuegos ya jugados hoy, is segundos en la isla, m0 dinero al empezar ---------- */
+const nuevo=m0=>({s:S,v:1,x:0,p:0,g:0,gp:0,pe:{},xv:[],d:[],m:{},dy:0,dm:{},dn:[],dx:0,fm:0,is:0,m0:Math.max(0,Math.floor(m0||0))});
+/* ---------- premios por reclamar: al llegar al nivel se abren y cada quien los reclama. Las bolsas y los potenciadores duran 24 horas; autos, bailes y token no vencen ---------- */
+const CAD=864e5,cad=q=>!!BOL[q]||q==='x',clave=(r,n,q)=>r+n+'.'+q;
+/* n falta nivel · p falta el pase · r por reclamar · v vencio · ok ya es tuyo */
+function estado(ps,r,n,q){if(n>nivel(ps.x))return'n';if(r==='p'&&!ps.p)return'p';if(n>(r==='g'?ps.g:ps.gp))return'n';const k=clave(r,n,q);return ps.pe&&k in ps.pe?'r':ps.xv&&ps.xv.includes(k)?'v':'ok'}
+function vence(ps,now){let c=0;for(const k in ps.pe||{})if(ps.pe[k]&&ps.pe[k]<=now){delete ps.pe[k];(ps.xv||(ps.xv=[])).push(k);c++}return c}
+/* reclama uno: regresa el premio, o '' si no esta por reclamar */
+function reclama(ps,k,now){vence(ps,now);if(!ps.pe||!Object.prototype.hasOwnProperty.call(ps.pe,k))return'';delete ps.pe[k];return k.split('.')[1]}
+const impulso=ps=>{let k=0;for(const l in PG)if(PG[l].includes('x')&&estado(ps,'p',+l,'x')==='ok')k++;return k/10};
 function xp(ps,n){const a=Math.round(n*(1+impulso(ps))),o=ps.x;ps.x=Math.min(MAX,ps.x+a);return ps.x-o}
 function hoy(ps,now){const d=dia(now);if(ps.dy===d)return 0;ps.dy=d;ps.dm={};ps.dn=[];ps.dx=0;ps.fm=0;return 1}
 /* XP por jugar: [XP, minijuego que cuenta como primera partida del dia] */
@@ -179,8 +186,8 @@ function aplica(ps,e,now,lis){
     else{const z=paso(q,ps.m[q.id],e);if(z!==undefined){ps.m[q.id]=z;ch=1;if(lleva(q,z)>=meta(q))hecha(q)}}}
   for(const i of diarias(ps.dy)){if(ps.dn.includes(i))continue;const q=DIA[i],z=paso(q,ps.dm[i],e);if(z===undefined)continue;ps.dm[i]=z;ch=1;if(lleva(q,z)>=meta(q)){ps.dn.push(i);delete ps.dm[i];xp(ps,DXP);lis&&lis.push(q.id)}}
   return ch}
-/* premios de los niveles que se acaban de alcanzar: [['g'|'p', nivel, premio]...] */
-function premios(ps){const n=nivel(ps.x),o=[];while(ps.g<n){ps.g++;(GR[ps.g]||[]).forEach(q=>o.push(['g',ps.g,q]))}if(ps.p)while(ps.gp<n){ps.gp++;(PG[ps.gp]||[]).forEach(q=>o.push(['p',ps.gp,q]))}return o}
+/* abre los premios de los niveles que se acaban de alcanzar (no los entrega). Regresa cuantos */
+function premios(ps,now){const n=nivel(ps.x),P=ps.pe||(ps.pe={});let c=0;const ab=(r,l,L)=>(L||[]).forEach(q=>{P[clave(r,l,q)]=cad(q)?now+CAD:0;c++});while(ps.g<n){ps.g++;ab('g',ps.g,GR[ps.g])}if(ps.p)while(ps.gp<n){ps.gp++;ab('p',ps.gp,PG[ps.gp])}return c}
 /* limpia un aviso que viene del juego: solo campos conocidos y dentro de lo posible */
 const num=(v,a,b)=>{v=Math.floor(+v);return v>=a?Math.min(v,b):a},LIM={
  rc:e=>({p:num(e.p,1,8),d:num(e.d,0,2),m:num(e.m,0,2)}),rq:e=>({d:num(e.d,0,2)}),ru:e=>({n:num(e.n,1,40)}),rh:e=>({n:num(e.n,1,40)}),
@@ -191,5 +198,5 @@ const num=(v,a,b)=>{v=Math.floor(+v);return v>=a?Math.min(v,b):a},LIM={
 const limpia=e=>{if(!e||!LIM[e.k])return null;const o=LIM[e.k](e);o.k=e.k;if(e.ok)o.ok=1;if(e.r)o.r=1;if(o.k==='rc'&&o.d===2)o.ok=1;return o};
 /* ¿ya no se puede cumplir? (por ejemplo, ya tienes los 20 Rebirth): sale un boton para cobrarla. c = lo que ya tienes */
 function imposible(q,v,c){switch(q.id){case'l10':case'l11':return!!c.rbMax;case'i6':return c.faltan<q.n-(v||0);case'i7':return!!c.todo;case'l7':return!!c.armas}return false}
-return{S,NV,PRECIO,PER,ACU,MAX,nivel,BOL,GR,PG,CARS,DAN,RUL,CPR,CEX,tipo,G,MIS,POR,DXP,DIA,dia,manana,diarias,meta,lleva,lista,cuenta,avance,nuevo,impulso,xp,hoy,aplica,premios,limpia,imposible,TOPE}})();
+return{S,NV,PRECIO,PER,ACU,MAX,nivel,BOL,GR,PG,CARS,DAN,RUL,CPR,CEX,tipo,G,MIS,POR,DXP,DIA,dia,manana,diarias,meta,lleva,lista,cuenta,avance,nuevo,impulso,xp,hoy,aplica,premios,CAD,cad,clave,estado,vence,reclama,limpia,imposible,TOPE}})();
 module.exports=PSR;

@@ -21238,9 +21238,16 @@ function cuenta(q,v,hecha){
   const a=lleva(q,v);return[q.u?Math.floor(a/q.u*10+1e-6)/10:Math.min(a,q.n),q.n]}
 /* 0 a 1, para la barra */
 function avance(q,v,hecha){if(hecha)return 1;if(q.k==='p')return q.ps.reduce((a,p,i)=>a+Math.min(1,lleva(p,v&&v[i])/meta(p)),0)/q.ps.length;return Math.min(1,lleva(q,v)/meta(q))}
-/* ---------- estado de la cuenta: x XP, p pase pagado, d misiones hechas, m avance, g/gp hasta que nivel ya se entregaron premios; dy dia, dm avance de las diarias, dn hechas, dx XP de partidas de hoy, fm minijuegos ya jugados hoy, is segundos en la isla, m0 dinero al empezar ---------- */
-const nuevo=m0=>({s:S,v:1,x:0,p:0,g:0,gp:0,d:[],m:{},dy:0,dm:{},dn:[],dx:0,fm:0,is:0,m0:Math.max(0,Math.floor(m0||0))});
-const impulso=ps=>{if(!ps.p)return 0;const n=nivel(ps.x);let k=0;for(const l in PG)if(+l<=n&&PG[l].includes('x'))k++;return k/10};
+/* ---------- estado de la cuenta: x XP, p pase pagado, d misiones hechas, m avance, g/gp hasta que nivel ya se abrieron premios, pe premios por reclamar (cuando vencen, 0 = nunca), xv los que vencieron sin reclamar; dy dia, dm avance de las diarias, dn hechas, dx XP de partidas de hoy, fm minijuegos ya jugados hoy, is segundos en la isla, m0 dinero al empezar ---------- */
+const nuevo=m0=>({s:S,v:1,x:0,p:0,g:0,gp:0,pe:{},xv:[],d:[],m:{},dy:0,dm:{},dn:[],dx:0,fm:0,is:0,m0:Math.max(0,Math.floor(m0||0))});
+/* ---------- premios por reclamar: al llegar al nivel se abren y cada quien los reclama. Las bolsas y los potenciadores duran 24 horas; autos, bailes y token no vencen ---------- */
+const CAD=864e5,cad=q=>!!BOL[q]||q==='x',clave=(r,n,q)=>r+n+'.'+q;
+/* n falta nivel · p falta el pase · r por reclamar · v vencio · ok ya es tuyo */
+function estado(ps,r,n,q){if(n>nivel(ps.x))return'n';if(r==='p'&&!ps.p)return'p';if(n>(r==='g'?ps.g:ps.gp))return'n';const k=clave(r,n,q);return ps.pe&&k in ps.pe?'r':ps.xv&&ps.xv.includes(k)?'v':'ok'}
+function vence(ps,now){let c=0;for(const k in ps.pe||{})if(ps.pe[k]&&ps.pe[k]<=now){delete ps.pe[k];(ps.xv||(ps.xv=[])).push(k);c++}return c}
+/* reclama uno: regresa el premio, o '' si no esta por reclamar */
+function reclama(ps,k,now){vence(ps,now);if(!ps.pe||!Object.prototype.hasOwnProperty.call(ps.pe,k))return'';delete ps.pe[k];return k.split('.')[1]}
+const impulso=ps=>{let k=0;for(const l in PG)if(PG[l].includes('x')&&estado(ps,'p',+l,'x')==='ok')k++;return k/10};
 function xp(ps,n){const a=Math.round(n*(1+impulso(ps))),o=ps.x;ps.x=Math.min(MAX,ps.x+a);return ps.x-o}
 function hoy(ps,now){const d=dia(now);if(ps.dy===d)return 0;ps.dy=d;ps.dm={};ps.dn=[];ps.dx=0;ps.fm=0;return 1}
 /* XP por jugar: [XP, minijuego que cuenta como primera partida del dia] */
@@ -21263,8 +21270,8 @@ function aplica(ps,e,now,lis){
     else{const z=paso(q,ps.m[q.id],e);if(z!==undefined){ps.m[q.id]=z;ch=1;if(lleva(q,z)>=meta(q))hecha(q)}}}
   for(const i of diarias(ps.dy)){if(ps.dn.includes(i))continue;const q=DIA[i],z=paso(q,ps.dm[i],e);if(z===undefined)continue;ps.dm[i]=z;ch=1;if(lleva(q,z)>=meta(q)){ps.dn.push(i);delete ps.dm[i];xp(ps,DXP);lis&&lis.push(q.id)}}
   return ch}
-/* premios de los niveles que se acaban de alcanzar: [['g'|'p', nivel, premio]...] */
-function premios(ps){const n=nivel(ps.x),o=[];while(ps.g<n){ps.g++;(GR[ps.g]||[]).forEach(q=>o.push(['g',ps.g,q]))}if(ps.p)while(ps.gp<n){ps.gp++;(PG[ps.gp]||[]).forEach(q=>o.push(['p',ps.gp,q]))}return o}
+/* abre los premios de los niveles que se acaban de alcanzar (no los entrega). Regresa cuantos */
+function premios(ps,now){const n=nivel(ps.x),P=ps.pe||(ps.pe={});let c=0;const ab=(r,l,L)=>(L||[]).forEach(q=>{P[clave(r,l,q)]=cad(q)?now+CAD:0;c++});while(ps.g<n){ps.g++;ab('g',ps.g,GR[ps.g])}if(ps.p)while(ps.gp<n){ps.gp++;ab('p',ps.gp,PG[ps.gp])}return c}
 /* limpia un aviso que viene del juego: solo campos conocidos y dentro de lo posible */
 const num=(v,a,b)=>{v=Math.floor(+v);return v>=a?Math.min(v,b):a},LIM={
  rc:e=>({p:num(e.p,1,8),d:num(e.d,0,2),m:num(e.m,0,2)}),rq:e=>({d:num(e.d,0,2)}),ru:e=>({n:num(e.n,1,40)}),rh:e=>({n:num(e.n,1,40)}),
@@ -21275,7 +21282,7 @@ const num=(v,a,b)=>{v=Math.floor(+v);return v>=a?Math.min(v,b):a},LIM={
 const limpia=e=>{if(!e||!LIM[e.k])return null;const o=LIM[e.k](e);o.k=e.k;if(e.ok)o.ok=1;if(e.r)o.r=1;if(o.k==='rc'&&o.d===2)o.ok=1;return o};
 /* ¿ya no se puede cumplir? (por ejemplo, ya tienes los 20 Rebirth): sale un boton para cobrarla. c = lo que ya tienes */
 function imposible(q,v,c){switch(q.id){case'l10':case'l11':return!!c.rbMax;case'i6':return c.faltan<q.n-(v||0);case'i7':return!!c.todo;case'l7':return!!c.armas}return false}
-return{S,NV,PRECIO,PER,ACU,MAX,nivel,BOL,GR,PG,CARS,DAN,RUL,CPR,CEX,tipo,G,MIS,POR,DXP,DIA,dia,manana,diarias,meta,lleva,lista,cuenta,avance,nuevo,impulso,xp,hoy,aplica,premios,limpia,imposible,TOPE}})();
+return{S,NV,PRECIO,PER,ACU,MAX,nivel,BOL,GR,PG,CARS,DAN,RUL,CPR,CEX,tipo,G,MIS,POR,DXP,DIA,dia,manana,diarias,meta,lleva,lista,cuenta,avance,nuevo,impulso,xp,hoy,aplica,premios,CAD,cad,clave,estado,vence,reclama,limpia,imposible,TOPE}})();
 /*pase_r.js@@*/
 /*@@pase_img.js*//* fotos de los premios del pase (bolsas, cofre, XP, token) y de los 14 autos en HD */
 const PAI={"c":__D[0],"m":__D[1],"g":__D[2],"k":__D[3],"x":__D[4],"mclaren":__D[5],"inc":__D[6],"oct":__D[7],"kart":__D[8],"por":__D[9],"bug":__D[10],"mus":__D[11],"mq":__D[12],"ven":__D[13],"dmc":__D[14],"pag":__D[15],"r34":__D[16],"rb19":__D[17],"heli":__D[18],"token":__D[19]};
@@ -21364,7 +21371,7 @@ function psSrv(p){
   if(!p)return;if(PS.env&&p.q===PS.env.id)PS.env=null;if(PS.st&&p.s===PS.st.s&&p.v<PS.st.v)return;
   const f=!PS.st||p.s!==PS.st.s;PS.st=p;psRe(f)}
 function psRe(first){
-  if(!PS.st)return;const v=psCl(PS.st),n=psNow(),a=PS.v;PSR.hoy(v,n);const L=[];(PS.env?PS.env.ev.concat(PS.q):PS.q).forEach(e=>PSR.aplica(v,e,n,L));PS.v=v;
+  if(!PS.st)return;const v=psCl(PS.st),n=psNow(),a=PS.v;PSR.hoy(v,n);const L=[];(PS.env?PS.env.ev.concat(PS.q):PS.q).forEach(e=>PSR.aplica(v,e,n,L));PSR.vence(v,n);PSR.premios(v,n);PS.v=v;
   if(a&&!first)try{psnDif(a,v)}catch(e){console.warn('avisos del pase',e)}
   PS.ui.forEach(f=>{try{f()}catch(e){console.warn('pase',e)}});
   if(v.d.length>PS.st.d.length||v.dn.length>PS.st.dn.length||PSR.nivel(v.x)>PSR.nivel(PS.st.x))psYa()}   /* se cumplio algo: que el servidor lo sepa ya (los premios los da el) */
@@ -21413,7 +21420,8 @@ function psTick(){
     else if((PSM.lo+=dt)>2.5){PSM.lap=0;PSM.la=null}}
   else{PSM.lap=0;PSM.la=null}
   for(const [k,m] of [['km',250],['is',30],['ot',20]])if(PS.ac[k]>=m){const x=Math.floor(PS.ac[k]);PS.ac[k]-=x;psE(k,{n:x})}
-  if((PSM.dn=(PSM.dn||0)+dt)>20){PSM.dn=0;if(PS.v&&PS.v.dy!==PSR.dia(psNow()))psRe()}}   /* medianoche: cambian las diarias */
+  if((PSM.dn=(PSM.dn||0)+dt)>20){PSM.dn=0;if(PS.v&&PS.v.dy!==PSR.dia(psNow()))psRe()}
+  if((PSM.ve=(PSM.ve||0)+dt)>1){PSM.ve=0;const P=PS.v&&PS.v.pe,t=psNow();for(const k in P||{})if(P[k]&&P[k]<=t){psRe();break}}}   /* medianoche: cambian las diarias */
 setInterval(()=>{try{psTick()}catch(e){if(!PSM.er){PSM.er=1;console.warn('pase',e)}}},250);
 /* ---------- ganchos: cada uno escucha una funcion del juego sin cambiar lo que hace ---------- */
 function psW(n,pre,post){const o=window[n];if(typeof o!=='function'){console.warn('pase: no esta',n);return}
@@ -21510,7 +21518,6 @@ body.mob.mvP #pnv{top:calc(env(safe-area-inset-top,0px) + 54px);font-size:12px;w
 .psn .lv{flex:0 0 3.1em;width:3.1em;height:3.1em;display:flex;align-items:center;justify-content:center;font:400 1.55em/1 var(--fd);width:2.1em;height:2.1em;flex-basis:2.1em;background:linear-gradient(180deg,#ffe884,#f39429);color:#5a2410;clip-path:polygon(50% 0,100% 25%,100% 75%,50% 100%,0 75%,0 25%);text-shadow:0 1px 0 #fff6}
 .psn.x{--g1:#46d6ff;--g2:#1f69c2}.psn.x .br i{background:linear-gradient(180deg,#a9f3ff,#35b6f6 55%,#1f78d8);box-shadow:0 0 .6em #5fd6ff99}.psn.x .t{font:400 1.25em/1.1 var(--fd);color:#8ff0ff;margin:0 0 .2em}
 .psn.v{--g1:#ffd45c;--g2:#ef9728;background:linear-gradient(100deg,#5a1c9cf7,#8a2fd0f2 58%,#c04fe0e8);padding-top:.8em;padding-bottom:.85em}.psn.v .lv{font-size:2em;animation:psnK .5s .3s cubic-bezier(.2,1.9,.4,1) both}.psn.v .t{font:400 1.5em/1.05 var(--fd);margin:0 0 .15em;color:#ffe884}
-.psn .rw{display:flex;flex-wrap:wrap;gap:.35em}.psn .rw span{display:flex;align-items:center;gap:.3em;height:2em;padding:0 .6em 0 .3em;border-radius:.6em;background:#1d0c4899;font:800 .82em/1 var(--wf);white-space:nowrap;box-shadow:inset 0 0 0 .1em #ffffff2e}.psn .rw img{height:1.75em;width:auto;max-width:3em;object-fit:contain}
 /* premio grande */
 #pnb{left:0;right:0;top:calc(env(safe-area-inset-top,0px) + calc(var(--dvh,1vh)*7));display:flex;justify-content:center;font-size:clamp(11px,2vmin,19px)}
 .pnB{position:relative;min-width:22em;padding:1em 2.4em 1.1em;text-align:center;animation:pnBi .6s cubic-bezier(.2,1.5,.4,1) both}.pnB.z{animation:pnBo .35s ease-in both}@keyframes pnBi{0%{transform:scale(.3) rotate(-6deg);opacity:0}100%{transform:none;opacity:1}}@keyframes pnBo{to{transform:scale(.7) translateY(-2em);opacity:0}}
@@ -21541,9 +21548,10 @@ function psnDif(a,b){
   P.sort((x,y)=>y.k-x.k).slice(0,6).forEach(p=>{const o=PSN.q.find(z=>z.t==='p'&&z.q===p.q&&z.p===p.p);if(o){o.b=p.b;o.n=p.n}else PSN.q.push(p)});
   C.forEach(c=>{PSN.q=PSN.q.filter(z=>!(z.t==='p'&&z.q===c.q));const i=PSN.q.findIndex(z=>z.t!=='c');i<0?PSN.q.push(c):PSN.q.splice(i,0,c)});
   if(b.x>a.x){const o=PSN.q.find(z=>z.t==='x');if(o)o.b=b.x;else PSN.q.push({t:'x',a:a.x,b:b.x})}
-  const rw=[];for(let n=n0+1;n<=n1;n++){(PSR.GR[n]||[]).forEach(q=>rw.push(q));if(b.p)(PSR.PG[n]||[]).forEach(q=>rw.push(q))}
-  if(b.p&&!a.p){const k=[];for(let n=1;n<=n0;n++)(PSR.PG[n]||[]).forEach(q=>k.push(q));PSN.q.push({t:'v',pg:1,n:n0,rw:k});k.forEach(big)}
-  if(n1>n0){PSN.q=PSN.q.filter(z=>{if(z.t==='v'&&!z.pg){rw.unshift(...z.rw);return false}return true});PSN.q.push({t:'v',n:n1,rw});rw.forEach(big)}
+  /* subir de nivel solo avisa el nivel: los premios se reclaman en el pase y ahi es cuando sale el letrero grande */
+  for(const k in a.pe||{})if(!(b.pe&&k in b.pe)&&!(b.xv||[]).includes(k))big(k.split('.')[1]);
+  if(b.p&&!a.p)PSN.q.push({t:'v',pg:1,n:n0});
+  if(n1>n0){PSN.q=PSN.q.filter(z=>z.t!=='v'||z.pg);PSN.q.push({t:'v',n:n1})}
   B.forEach(q=>{if(!PSN.b.includes(q))PSN.b.push(q)});psnTick()}
 /* ---------- pintarlos ---------- */
 function psnHtml(o){
@@ -21553,10 +21561,7 @@ function psnHtml(o){
     return['c',col,'<div class="sp">'+s+'</div><div class="ic">'+ic+'<div class="ok"><svg viewBox="0 0 48 48"><path d="M12 25l9 9 16-19"/></svg></div></div><div class="tx"><small>'+(g==='dia'?'¡MISIÓN DIARIA CUMPLIDA!':'¡MISIÓN CUMPLIDA!')+'</small><div class="t">'+h31E(q.t)+'</div><div class="ln"><div class="br" style="--a:'+(o.a*100).toFixed(1)+'%;--b:100%"><i></i></div><div class="n">'+psF(N)+'/'+psF(N)+psUn(q)+'</div></div></div>'+(q.pr?'<div class="pz">'+psImg(q.pr[0])+'</div>':'<div class="xp">'+tt31('+'+psF(Math.round(q.x*(1+(PS.v?PSR.impulso(PS.v):0))))+' XP')+'</div>')]}
   if(o.t==='x'){const n=PSR.nivel(o.b),b0=PSR.ACU[n],t=n<PSR.NV?PSR.PER(n+1):1,f=x=>n>=PSR.NV?100:Math.max(0,Math.min(100,(x-b0)/t*100));
     return['x','','<div class="lv">'+n+'</div><div class="tx"><div class="t">+'+psF(Math.round(o.b-o.a))+' XP</div><div class="ln"><div class="br" style="--a:'+f(o.a).toFixed(1)+'%;--b:'+f(o.b).toFixed(1)+'%"><i></i></div><div class="n">'+(n>=PSR.NV?'MÁX.':psF(o.b-b0)+'/'+psF(t))+'</div></div></div>']}
-  const M={};o.rw.forEach(r=>M[r]=(M[r]||0)+1);
-  return['v','','<div class="lv">'+o.n+'</div><div class="tx"><small>'+(o.pg?'¡YA ES TUYO!':'¡SUBISTE DE NIVEL!')+'</small><div class="t">'+(o.pg?'PASE PAPU ACTIVADO':'NIVEL '+o.n)+'</div><div class="rw">'+Object.keys(M).map(r=>'<span>'+psImg(r)+(PSR.BOL[r]?'+$'+fm(psBol(r)*M[r]):r==='x'?'+10 % XP':h31E(psNom(r)))+'</span>').join('')+(o.rw.length?'':psSig(o.n))+'</div></div>']}
-/* nivel sin premio: cual es el siguiente */
-function psSig(n){for(let i=n+1;i<=PSR.NV;i++){const q=(PS.v&&PS.v.p&&(PSR.PG[i]||[])[0])||(PSR.GR[i]||[])[0];if(q)return'<span style="background:none;box-shadow:none;padding:0">Siguiente premio: nivel '+i+' '+psImg(q)+'</span>'}return''}
+  return['v','','<div class="lv">'+o.n+'</div><div class="tx"><small>'+(o.pg?'¡YA ES TUYO!':'¡SUBISTE DE NIVEL!')+'</small><div class="t">'+(o.pg?'PASE PAPU ACTIVADO':'NIVEL '+o.n)+'</div></div>']}
 const psnLibre=()=>{try{const l=$('ldr');return running&&!psMG()&&!(GDV.on&&GDV.st==='cin')&&GDV.st!=='pick'&&!CTE.on&&!(window.RUL&&RUL.on)&&!(l&&l.style.display!=='none'&&l.offsetParent!==null)}catch(e){return false}};
 /* con el Pase abierto los avisos salen debajo de tu nivel (en celular acostado, al lado) para no taparlo */
 function psnPos(){const e=PSN.el,r=PA2.on&&PA2.t==='p'&&PA2.el.querySelector('.pin').getBoundingClientRect();let x='',y='';if(r&&r.width){const h=MOB&&innerWidth>innerHeight;x=Math.round(h?r.right+10:r.left)+'px';y=Math.round(h?r.top:r.bottom+12)+'px'}
@@ -21623,6 +21628,19 @@ function psvDrag(el){let id=null,x=0,t=0;el.addEventListener('pointerdown',e=>{i
   el.addEventListener('pointermove',e=>{if(e.pointerId!==id)return;const d=e.clientX-x,n=performance.now();x=e.clientX;PSV.ry+=d*.0105;PSV.vy=d*.0105/Math.max(.008,(n-t)/1000)*.6;t=n});
   const u=e=>{if(e.pointerId!==id)return;id=null;PSV.dr=0;if(performance.now()-t>90)PSV.vy=0};el.addEventListener('pointerup',u);el.addEventListener('pointercancel',u)}
 {const o=window.ppDraw;window.ppDraw=function(now){if(PSV.on){try{psvDraw(performance.now())}catch(e){if(!PSV.er){PSV.er=1;console.warn('vista del premio',e)}PSV.on=0}}else o(now)}}
+/* ---------- el baile de la vista previa suena completo y se repite, como en Fortnite. Mientras tanto se calla la musica del juego y la de quien baile cerca ---------- */
+const PVA={k:'',n:0,a:null,w:null,v:-1};
+const pvaVol=()=>bgmOn?danceVol():0,pvaCero=()=>{const a=PSV.av;if(a&&PSV.k===PVA.k){a.dS=performance.now()}};
+function pvaStop(){PVA.k='';PVA.n++;if(PVA.w){waStop(PVA.w);PVA.w=null}if(PVA.a)try{PVA.a.pause()}catch(e){}}
+function pvaGo(k){
+  if(PVA.k===k)return;pvaStop();const c=(DANCES.find(d=>d.id===k)||{}).k,D=DCL[c|0],n=PVA.n;if(c===undefined)return;PVA.k=k;PVA.v=pvaVol();stopFarDance();
+  const go=()=>{if(PVA.n!==n)return;if(D.mu&&!D.src){lzNeed('a',go);return}if(!D.src)return;
+    if(useWA()){if(!SFX.ctx)sfxInit();waResume();if(SFX.ctx&&!SFX.buf[D.buf]){sfxDec(D.buf,D.src,()=>{if(SFX.buf[D.buf])go()});return}
+      if(SFX.ctx){const s=PVA.w=waPlay(0,PVA.v,c);s.o.onended=()=>{if(PVA.w===s&&PVA.n===n){PVA.w=null;go()}};pvaCero();return}}
+    try{const A=PVA.a||(PVA.a=new Audio());A.onended=()=>{if(PVA.n!==n)return;try{A.currentTime=0;const p=A.play();p&&p.catch&&p.catch(()=>{})}catch(e){}pvaCero()};A.src=D.src;A.volume=PVA.v;const p=A.play();if(p&&p.then)p.then(()=>{if(PVA.n===n)pvaCero()},()=>{})}catch(e){}};go()}
+psW('psvSet',null,(r,c,k)=>{if(PSV.on&&PSR.tipo(k)==='baile')pvaGo(k);else pvaStop()});
+{const o=updBgm;window.updBgm=function(dt,now){if(!PSV.on&&PVA.k)pvaStop();if(!PVA.k)return o(dt,now);const v=pvaVol();if(v!==PVA.v){PVA.v=v;if(PVA.w)waGain(PVA.w.g,v);if(PVA.a)PVA.a.volume=v}const m=VOL.m;VOL.m=0;try{return o(dt,now)}finally{VOL.m=m}};
+ const f=updFarDance;window.updFarDance=function(now){if(PVA.k){stopFarDance();return}return f(now)}}
 /*pase_3d.js@@*/
 /*@@pase_ui.js*//* ===== PASE PAPU · VENTANA (pestañas PASE PAPU y MISIONES) =====
    Pase horizontal: numeros arriba, fila GRATIS y fila PASE PAPU, tu nivel y tu XP. Misiones por seccion con contador 0/N, diarias con cuenta regresiva. La cuenta admin ve ademas los botones para completar y reiniciar. */
@@ -21689,6 +21707,12 @@ body.psO #toast{z-index:2147481000;bottom:auto!important;top:calc(var(--bh,60px)
 #pase .pce s{position:absolute;right:4%;top:4%;width:calc(var(--ch)*.235);height:calc(var(--ch)*.235);display:none;border-radius:50%}
 #pase .pce.lk s{display:block;border-radius:0;background:var(--n5-cd) center/contain no-repeat;box-shadow:none;filter:drop-shadow(0 2px 2px #0007)}
 #pase .pce.ob s{display:block;background:radial-gradient(circle at 50% 35%,#35a862,#137a3e);box-shadow:inset 0 0 0 2px #0f6a35,0 0 0 2.5px #b9f2c4,0 2px 4px #0007}#pase .pce.ob s::after{content:"";position:absolute;left:36%;top:20%;width:25%;height:48%;border:solid #fff;border-width:0 calc(var(--ch)*.026) calc(var(--ch)*.026) 0;transform:rotate(42deg);border-radius:1px}
+/* por reclamar: borde de luz, punto rojo y el tiempo que queda; vencido: apagado */
+#pase .pce.rc{box-shadow:inset 0 0 0 3px #8dff8a,0 0 14px 3px #6dff7acc;animation:paRc 1s ease-in-out infinite alternate}@keyframes paRc{to{box-shadow:inset 0 0 0 3px #e8ffd8,0 0 20px 6px #8dff8a}}
+#pase .pce.rc s{display:block;background:radial-gradient(circle at 50% 35%,#ff6a78,#e81f36);box-shadow:0 0 0 2px #fff,0 2px 4px #0007}#pase .pce.rc s::after{content:"!";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;font:900 calc(var(--ch)*.17)/1 var(--wf);color:#fff}
+#pase .pce em{display:none;position:absolute;left:4%;top:4%;padding:.2em .45em .24em;border-radius:.5em;background:#1d0c48e0;color:#ffe884;font:800 max(8px,calc(var(--ch)*.115))/1 var(--rk);font-style:normal;white-space:nowrap;z-index:1}#pase .pce.rc em:not(:empty){display:block}
+#pase .pce.vn{filter:grayscale(.9) brightness(.62)}#pase .pce.vn em{display:block;color:#ffb3b3}
+#pase .prc{pointer-events:auto;padding:.5em 1.5em .58em!important;font-size:1.25em!important;touch-action:manipulation}#pase .prc:disabled{filter:grayscale(.6) brightness(.85)}#pase .pvc{display:block;margin-top:.5em;color:#ffe884;font-size:.95em;text-shadow:0 1px 0 #1d0c48,0 0 4px #1d0c48}#pase .pvc i{font-style:normal;font-variant-numeric:tabular-nums}#pase .pst.no{background:#7a1f35d8;box-shadow:inset 0 0 0 2px #ff9aa8}
 #pase .pce.ob .g{opacity:1}#pase .pce.lk .g img{filter:drop-shadow(0 3px 2px #0005)}
 #pase .par{position:absolute;top:calc(var(--nh) + var(--ch)*.075 + var(--ch) + var(--gp)/2 - var(--ch)*.26);width:calc(var(--ch)*.33);height:calc(var(--ch)*.52);border:0;border-radius:calc(var(--ch)*.075);background:linear-gradient(180deg,#ffd866,#f7ab35 60%,#ee9427);box-shadow:inset 0 2px 0 #fff0b4,inset 0 -3px 0 #d5761b,0 0 0 2px #a85a1c,0 5px 10px #000a;z-index:5;color:transparent;font-size:0}
 #pase .par::after{content:"";position:absolute;left:50%;top:50%;width:calc(var(--ch)*.1);height:calc(var(--ch)*.1);border:solid #84410f;border-width:calc(var(--ch)*.032) 0 0 calc(var(--ch)*.032);border-radius:2px;transform:translate(-32%,-50%) rotate(-45deg)}#pase .par.r::after{transform:translate(-68%,-50%) rotate(135deg)}
@@ -21717,7 +21741,7 @@ body.isadm #pase .mi:has(.ad){padding-top:2.05em}#pase .ad{position:absolute;rig
 /* celular acostado */
 body.mob #pase{--fw:3px;--fq:22px;--fl:max(0px,calc(var(--sl) - 14px));--fr:max(0px,calc(var(--sr) - 14px))}body.mob #pase .pbar{left:var(--fl);right:var(--fr);padding-left:calc(var(--pad) + var(--sl) - var(--fl));padding-right:calc(var(--pad) + var(--sr) - var(--fr));border-radius:var(--fq) var(--fq) 0 0}
 body.mob #pase{--bh:clamp(34px,calc(var(--dvh,1vh)*10.8),42px);--cw:84px;--ch:clamp(40px,calc(var(--dvh,1vh)*14.4),66px);--nh:clamp(16px,calc(var(--dvh,1vh)*5.2),20px);--pad:10px;--pf:clamp(9.5px,calc(var(--dvh,1vh)*3.25),11.5px);--sp:clamp(4px,calc(var(--dvh,1vh)*1.6),6px);--pb:calc(4px + var(--sb)*.72)}
-body.mob #pase .pbar{gap:8px;box-shadow:0 2px 0 #ffc24a,0 6px 12px #0a033088}body.mob #pase .ptb{gap:7px}body.mob #pase .ptb button{height:calc(var(--bh)*.74);font-size:14px;padding:0 .9em}body.mob #pase .pse{font-size:17px}body.mob #pase .pX{width:calc(var(--bh)*.86);height:calc(var(--bh)*.88)}body.mob #pase .pX::before{content:"";position:absolute;right:0;top:0;width:58px;height:calc(50px + var(--st))}
+body.mob #pase .pbar{gap:8px;box-shadow:0 2px 0 #ffc24a,0 6px 12px #0a033088}body.mob #pase .ptb{gap:7px}body.mob #pase .ptb button{height:calc(var(--bh)*.74);font-size:14px;padding:0 .9em}body.mob #pase .ptb .bd{top:-4px;right:-5px;font-size:11.5px}body.mob #pase .pse{font-size:17px}body.mob #pase .pX{width:calc(var(--bh)*.86);height:calc(var(--bh)*.88)}body.mob #pase .pX::before{content:"";position:absolute;right:0;top:0;width:58px;height:calc(50px + var(--st))}
 body.mob #pase .pin{width:226px;padding:.5em 11px .75em;top:calc(var(--bh) + var(--st) + 7px);font-size:calc(var(--pf)*var(--k1,1))}body.mob #pase .pxb{margin:.45em 0 .32em}body.mob #pase .pby{margin-top:.5em;padding:.45em .4em .5em!important}body.mob #pase .pim{margin-top:.12em}
 body.mob #pase .pvw{left:calc(246px + var(--sl));right:calc(210px + var(--sr));bottom:calc(var(--nh) + var(--ch)*2 + var(--sp)*3 + 6px + var(--pb));top:calc(var(--bh) + var(--st))}
 body.mob #pase .pdt{width:204px;font-size:calc(var(--pf)*.965*var(--k2,1));top:calc(var(--bh) + var(--st) + 7px)}body.mob #pase .pnm{font-size:1.75em;margin:.2em 0}body.mob #pase .pdt p{margin-bottom:.38em;line-height:1.2}body.mob #pase .pst{padding:.34em .7em .4em;line-height:1.15}
@@ -21740,7 +21764,7 @@ const paV=()=>PS.v||PSR.nuevo(0),paCat=()=>{const c=(ACC.st&&ACC.st.cat)||{};ret
 function paCtx(){const I=myInv(),o=(ACC.st&&ACC.st.deco)||{},ow=o.o||[];return{rbMax:rbLv()>=REB_LV.length,faltan:CAT_ORDER.length-paCat(),armas:['bat','push','bomba','freezer','clon','mask'].every(i=>I.includes(i)),todo:(o.n|0)>=3&&['bat','push','bomba','freezer','clon','mask','ng','lh','perd','freddy'].every(i=>I.includes(i))&&Object.keys(PSR.CPR).every(i=>((ACC.st&&ACC.st.car)||[]).includes(i))&&DECO.every((d,i)=>!i||!d||d.soon||ow.includes(i))}}
 function paMk(){
   if(PA2.el)return PA2.el;const e=PA2.el=document.createElement('div');e.id='pase';
-  e.innerHTML='<div class="pbar"><div class="ptb"><button data-t="p">PASE PAPU</button><button data-t="m">MISIONES<b class="bd"></b></button></div><div class="pse">'+tt31('TEMPORADA 1')+'</div><button class="pX" aria-label="Cerrar"></button></div>'
+  e.innerHTML='<div class="pbar"><div class="ptb"><button data-t="p">PASE PAPU<b class="bd"></b></button><button data-t="m">MISIONES<b class="bd"></b></button></div><div class="pse">'+tt31('TEMPORADA 1')+'</div><button class="pX" aria-label="Cerrar"></button></div>'
    +'<div class="pin hx" style="--b:4px;--r:18px;--d:5px"><div class="pnv"><span class="phx"></span><div>NIVEL ACTUAL: <b></b></div></div><div class="pxb"><i></i><span></span></div><p class="pfa"></p><p class="pim"></p><button class="hb oro pby"></button></div>'
    +'<div class="pvw"><img alt=""><u>Cargando modelo 3D…</u></div><div class="pdt"></div>'
    +'<div class="ptr"><div class="plb"><b class="f">GRATIS</b><b class="p">PASE PAPU</b></div><div class="psc"><div class="pco"></div></div><button class="par l" aria-label="Niveles anteriores">‹</button><button class="par r" aria-label="Niveles siguientes">›</button></div>'
@@ -21748,7 +21772,7 @@ function paMk(){
   document.body.appendChild(e);const q=s=>e.querySelector(s);
   e.querySelectorAll('.ptb button').forEach(b=>b.onclick=()=>paTab(b.dataset.t));q('.pX').onclick=()=>closeSet();
   /* la tira: una columna por nivel */
-  const cell=(k,r,n)=>k?'<button class="pce'+(PSR.tipo(k)==='baile'?' b':'')+'" data-k="'+k+'" data-r="'+r+'" data-n="'+n+'" style="--a:'+paCol(k)[0]+';--b:'+paCol(k)[1]+'" aria-label="Nivel '+n+': '+h31E(psNom(k))+'"><div class="g">'+psImg(k)+'</div><span></span><s></s></button>':'<button class="pce no" tabindex="-1" aria-hidden="true"></button>';let h='';
+  const cell=(k,r,n)=>k?'<button class="pce'+(PSR.tipo(k)==='baile'?' b':'')+'" data-k="'+k+'" data-r="'+r+'" data-n="'+n+'" style="--a:'+paCol(k)[0]+';--b:'+paCol(k)[1]+'" aria-label="Nivel '+n+': '+h31E(psNom(k))+'"><div class="g">'+psImg(k)+'</div><span></span><s></s><em></em></button>':'<button class="pce no" tabindex="-1" aria-hidden="true"></button>';let h='';
   for(let n=1;n<=PSR.NV;n++){const f=PSR.GR[n]||[null],p=PSR.PG[n]||[null],w=Math.max(f.length,p.length);h+='<div class="pcl'+(w>1?' w2':'')+'" data-n="'+n+'"><div class="pnu"><i></i><b>'+n+'</b></div><div class="pro">'+f.map(k=>cell(k,'g',n)).join('')+'</div><div class="pro">'+p.map(k=>cell(k,'p',n)).join('')+'</div></div>'}
   q('.pco').innerHTML=h;const sc=q('.psc');
   sc.addEventListener('click',ev=>{const b=ev.target.closest('.pce');if(b&&b.dataset.k&&!PA2.mv)paSel(b.dataset.k,b.dataset.r,+b.dataset.n)});
@@ -21757,25 +21781,29 @@ function paMk(){
   /* en PC se arrastra con el raton */
   {let id=null,x=0,s0=0;sc.addEventListener('pointerdown',ev=>{if(ev.pointerType!=='mouse'||ev.button)return;id=ev.pointerId;x=ev.clientX;s0=sc.scrollLeft;PA2.mv=0});addEventListener('pointermove',ev=>{if(ev.pointerId!==id)return;const d=ev.clientX-x;if(Math.abs(d)>6){PA2.mv=1;sc.classList.add('dg')}if(PA2.mv)sc.scrollLeft=s0-d});const u=ev=>{if(ev.pointerId!==id)return;id=null;sc.classList.remove('dg');setTimeout(()=>PA2.mv=0,30)};addEventListener('pointerup',u);addEventListener('pointercancel',u)}
   psvDrag(q('.pvw'));
-  q('.pby').onclick=paBuy;q('.pnav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){PA2.sec=b.dataset.s;paMis(1)}});
+  q('.pdt').addEventListener('click',ev=>{const b=ev.target.closest('.prc');if(b&&PA2.sel)paRec(b)});q('.pby').onclick=paBuy;q('.pnav').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b){PA2.sec=b.dataset.s;paMis(1)}});
   q('.pls').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;const id=b.dataset.id;if(b.dataset.a)paAdm(b.dataset.a,id,b);else if(id)paCob(id,b)});
   q('.pad').addEventListener('click',ev=>{const b=ev.target.closest('button');if(b)paAdm(b.dataset.a,'',b)});return e}
 /* ---------- abrir, cerrar, pestañas ---------- */
 function paOpen(t){
   if(!running||shopOpen||setOpen||psMG())return;if(held&&0)return;setOpen=true;Object.keys(keys).forEach(k=>keys[k]=false);if(DNL.on)stopDance();const e=paMk();PA2.on=1;e.style.display='block';document.body.classList.add('psO');psvInit();PSV.box=e.querySelector('.pvw');PSV.on=1;paTab(t||PA2.t);
-  if(!PA2.sel||PA2.t==='p')paIr();try{localStorage.setItem('papu_psd',String(paV().dy))}catch(x){}paBad();clearInterval(PA2.ti);PA2.ti=setInterval(paRel,1000)}
+  if(!PA2.sel||PA2.t==='p')paIr();try{localStorage.setItem('papu_psd',String(paV().dy))}catch(x){}paBad();clearInterval(PA2.ti);PA2.ti=setInterval(()=>{paRel();paTmp()},1000)}
 function paClose(){if(!PA2.on)return;PA2.on=0;PSV.on=0;clearInterval(PA2.ti);PA2.el.style.display='none';if(!(window.RUL&&RUL.on))document.body.classList.remove('psO')}
 function paTab(t){PA2.t=t;const e=PA2.el;e.classList.toggle('m',t==='m');e.querySelectorAll('.ptb button').forEach(b=>b.classList.toggle('on',b.dataset.t===t));if(t==='m'){psvSet('');paMis(1)}else{paPase();if(PA2.sel)psvSet(PA2.sel.k)}}
 /* se para en el siguiente premio que te falta */
 function paIr(){
-  const v=paV(),n=PSR.nivel(v.x);let s=null;for(let i=Math.min(PSR.NV,n+1);i<=PSR.NV&&!s;i++){const p=(PSR.PG[i]||[])[0],g=(PSR.GR[i]||[])[0];if(v.p&&p)s={k:p,r:'p',n:i};else if(g)s={k:g,r:'g',n:i};else if(p)s={k:p,r:'p',n:i}}
-  s=s||{k:'rb19',r:'p',n:50};paSel(s.k,s.r,s.n);const sc=PA2.el.querySelector('.psc'),c=PA2.el.querySelector('.pcl[data-n="'+Math.max(1,Math.min(PSR.NV,n||1))+'"]');sc.scrollLeft=Math.max(0,c.offsetLeft-sc.clientWidth*.3);paFl()}
+  const v=paV(),n=PSR.nivel(v.x);let s=null;
+  /* primero lo que esta por reclamar: lo que vence antes, y luego lo demas por nivel */
+  const pd=Object.keys(v.pe||{}).sort((a,b)=>(v.pe[a]||9e15)-(v.pe[b]||9e15)||parseInt(a.slice(1))-parseInt(b.slice(1)))[0];if(pd)s={k:pd.split('.')[1],r:pd[0],n:parseInt(pd.slice(1))};const ir=s?s.n:n||1;
+  for(let i=Math.min(PSR.NV,n+1);i<=PSR.NV&&!s;i++){const p=(PSR.PG[i]||[])[0],g=(PSR.GR[i]||[])[0];if(v.p&&p)s={k:p,r:'p',n:i};else if(g)s={k:g,r:'g',n:i};else if(p)s={k:p,r:'p',n:i}}
+  s=s||{k:'rb19',r:'p',n:50};paSel(s.k,s.r,s.n);const sc=PA2.el.querySelector('.psc'),c=PA2.el.querySelector('.pcl[data-n="'+Math.max(1,Math.min(PSR.NV,ir))+'"]');sc.scrollLeft=Math.max(0,c.offsetLeft-sc.clientWidth*.3);paFl()}
 function paFl(){const s=PA2.el.querySelector('.psc');PA2.el.querySelector('.par.l').classList.toggle('z',s.scrollLeft<8);PA2.el.querySelector('.par.r').classList.toggle('z',s.scrollLeft>s.scrollWidth-s.clientWidth-8)}
 const paBar=(e,v)=>{const n=PSR.nivel(v.x),b=PSR.ACU[n],t=n<PSR.NV?PSR.PER(n+1):1,x=v.x-b;e.querySelector('i').style.width=(n>=PSR.NV?100:x/t*100).toFixed(1)+'%';e.querySelector('span').textContent=n>=PSR.NV?'¡NIVEL MÁXIMO!':psF(x)+' / '+psF(t)+' XP'};
 function paSel(k,r,n){
-  PA2.sel={k,r,n};const e=PA2.el,v=paV(),L=PSR.nivel(v.x),t=PSR.tipo(k),ob=n<=L&&(r==='g'||v.p),c=paCol(k);e.querySelectorAll('.pce.se').forEach(b=>b.classList.remove('se'));const b=e.querySelector('.pce[data-n="'+n+'"][data-r="'+r+'"][data-k="'+k+'"]');if(b)b.classList.add('se');
-  const d=t==='din'?'<b style="color:#8dff8a;font-size:1.25em">+$'+fm(psBol(k))+'</b><br>Es el '+Math.round(PSR.BOL[k]*100)+' % de lo que cuesta tu próximo Rebirth: entre más alto sea, más te da.':t==='xp'?'Ganas <b>+10 % de XP</b> en todo, por el resto de la temporada. Se suman: con los 3 llegas a +30 %.':t==='token'?'Te regala un <b>Rebirth</b>: sin requisitos y sin perder nada. Se guarda en tu Mochila y lo usas cuando quieras.':t==='auto'?'Auto para tu Papu Garage y para Papu Kart Turbo. Nunca se pierde.':'Baile para tu rueda'+(MOB?'':' (tecla B)')+'. Nunca se pierde.';
-  e.querySelector('.pdt').innerHTML='<span class="ptg" style="--a:'+c[0]+';--b:'+c[1]+'">'+(t==='din'?'DINERO':psTip(k))+' · NIVEL '+n+'</span><div class="pnm">'+tt31(psNom(k),'bla')+'</div><p>'+d+'</p><span class="pst'+(ob?' si':'')+'">'+(ob?'✔ Ya lo recibiste':n>L?'🔒 Llega al nivel '+n+(r==='p'&&!v.p?' con el Pase Papu':''):'🔒 Necesitas el Pase Papu')+'</span>';
+  PA2.sel={k,r,n};const e=PA2.el,v=paV(),L=PSR.nivel(v.x),t=PSR.tipo(k),es=PSR.estado(v,r,n,k),c=paCol(k);e.querySelectorAll('.pce.se').forEach(b=>b.classList.remove('se'));const b=e.querySelector('.pce[data-n="'+n+'"][data-r="'+r+'"][data-k="'+k+'"]');if(b)b.classList.add('se');
+  const d=t==='din'?'<b style="color:#8dff8a;font-size:1.25em">+$'+fm(psBol(k))+'</b><br>Es el '+Math.round(PSR.BOL[k]*100)+' % de lo que cuesta tu próximo Rebirth'+(es==='ok'||es==='v'?'.':': si subes de Rebirth antes de reclamarla, te da más.'):t==='xp'?'Ganas <b>+10 % de XP</b> en todo, por el resto de la temporada. Se suman: con los 3 llegas a +30 %.':t==='token'?'Te regala un <b>Rebirth</b>: sin requisitos y sin perder nada. Se guarda en tu Mochila y lo usas cuando quieras.':t==='auto'?'Auto para tu Papu Garage y para Papu Kart Turbo. Nunca se pierde.':'Baile para tu rueda'+(MOB?'':' (tecla B)')+'. Nunca se pierde.';
+  const pd=e.querySelector('.pdt'),cd=PSR.cad(k),H='<span class="ptg" style="--a:'+c[0]+';--b:'+c[1]+'">'+(t==='din'?'DINERO':psTip(k))+' · NIVEL '+n+'</span><div class="pnm">'+tt31(psNom(k),'bla')+'</div><p>'+d+'</p>'+(es==='r'?'<button class="hb verde prc">RECLAMAR</button>'+(cd?'<span class="pvc">⏳ Vence en <i></i></span>':''):'<span class="pst'+(es==='ok'?' si':es==='v'?' no':'')+'">'+(es==='ok'?'✔ Ya lo reclamaste':es==='v'?'⌛ Venció: tenías 24 horas':n>L?'🔒 Llega al nivel '+n+(r==='p'&&!v.p?' con el Pase Papu':''):'🔒 Necesitas el Pase Papu')+'</span>'+(cd&&es!=='ok'&&es!=='v'?'<span class="pvc">⏳ Al desbloquearlo tendrás 24 horas</span>':''));
+  if(pd.__h!==H){pd.__h=H;pd.innerHTML=H}paTmp();   /* si no cambio no se vuelve a pintar: asi no se pierde un toque en RECLAMAR */
   if(PA2.t!=='m'&&(PSV.k!==k||!PSV.g))psvSet(k);paLd();paFit()}   /* en Misiones no hay premio en 3D: si se abria directo ahi, la tarima se asomaba por detras */
 /* lo que no quepa entre la barra de arriba y la tira de premios se achica hasta caber: celulares bajitos, barra de Safari, zoom de la pagina */
 function paFit(){
@@ -21793,8 +21821,17 @@ function paPase(){
   e.querySelectorAll('.pcl').forEach(c=>{const n=+c.dataset.n,ok=n<=L;c.classList.toggle('ok',ok);c.classList.toggle('cu',n===L||L===0&&n===1&&0);
     /* la linea se llena de numero a numero: media columna de este nivel y media del siguiente */
     const fr=L<PSR.NV?(v.x-PSR.ACU[L])/PSR.PER(L+1):1,pr=n<L?100:n===L?Math.min(100,50+fr*100):n===L+1?Math.max(0,fr-(L?.5:0))*100:0;c.querySelector('.pnu i').style.setProperty('--p',pr+'%');
-    c.querySelectorAll('.pce').forEach(x=>{const k=x.dataset.k;if(!k)return;const g=ok&&(x.dataset.r==='g'||v.p);x.classList.toggle('ob',g);x.classList.toggle('lk',!g&&x.dataset.r==='p'&&!v.p);const t=PSR.BOL[k]?'$'+fm(psBol(k)):k==='x'?'+10 % XP':k==='token'?'PAPU TOKEN':PA_N[k]||psNom(k),s=x.querySelector('span');if(s.textContent!==t){s.textContent=t;s.style.setProperty('--l',Math.max(9,t.length))}})});
+    c.querySelectorAll('.pce').forEach(x=>{const k=x.dataset.k;if(!k)return;const es=PSR.estado(v,x.dataset.r,n,k);x.classList.toggle('ob',es==='ok');x.classList.toggle('rc',es==='r');x.classList.toggle('vn',es==='v');x.classList.toggle('lk',x.dataset.r==='p'&&!v.p);const t=PSR.BOL[k]?'$'+fm(psBol(k)):k==='x'?'+10 % XP':k==='token'?'PAPU TOKEN':PA_N[k]||psNom(k),s=x.querySelector('span');if(s.textContent!==t){s.textContent=t;s.style.setProperty('--l',Math.max(9,t.length))}})});
   if(PA2.sel){const s=PA2.sel;paSel(s.k,s.r,s.n)}else paFit();paFl()}
+/* cuanto falta para que venza cada bolsa o potenciador por reclamar */
+function paTmp(){
+  const e=PA2.el,v=paV(),now=psNow();if(!e||PA2.t!=='p')return;const q=(c,t)=>{if(c&&c.textContent!==t)c.textContent=t},z=x=>String(x).padStart(2,'0');
+  e.querySelectorAll('.pce.rc,.pce.vn').forEach(x=>{const t=(v.pe||{})[PSR.clave(x.dataset.r,x.dataset.n,x.dataset.k)],s=Math.max(0,(t-now)/1000);q(x.querySelector('em'),x.classList.contains('vn')?'VENCIÓ':!t?'':s>=3600?Math.floor(s/3600)+' h':Math.max(1,Math.floor(s/60))+' min')});
+  const c=e.querySelector('.pvc i'),S=PA2.sel,t=S&&(v.pe||{})[PSR.clave(S.r,S.n,S.k)];if(c&&t){const s=Math.max(0,Math.floor((t-now)/1000));q(c,z(Math.floor(s/3600))+':'+z(Math.floor(s/60)%60)+':'+z(s%60))}}
+async function paRec(b){
+  if(b.disabled)return;const s=PA2.sel,k=PSR.clave(s.r,s.n,s.k);b.disabled=true;const r=await srv('prec',{id:k});b.disabled=false;
+  if(r&&(r.ok||r.re)){if(PSR.BOL[s.k]){toast('¡Reclamaste '+psNom(s.k)+'!'+(r.a?' +$'+fm(r.a):''));psSnd('m')}else if(s.k==='x'){toast('¡Impulso de XP activado! +10 % de XP');psSnd('m')}}
+  else if(!r||r.code==='net')toast('Sin conexión: inténtalo otra vez')}
 /* ---------- misiones ---------- */
 const paHecha=(v,q)=>v.d.includes(q.id),PAL='<svg viewBox="0 0 48 48" class="pal"><path d="M9 25l10 10 20-22"/></svg>';
 const paBr=(a,x,n,u)=>'<div class="mbr"><u><i style="width:'+(a*100).toFixed(1)+'%"></i></u><em>'+psF(x)+'/'+psF(n)+(u||'')+'</em></div>';
@@ -21819,7 +21856,7 @@ function paRel(){if(!PA2.on||PA2.t!=='m')return;const p=PA2.el.querySelector('.p
 function paConf(t,f){pendingAct={fn:f};$('confDesc').textContent=t;$('conf').style.display='flex'}
 function paBuy(){
   const v=paV();if(v.p)return;const b=PA2.el.querySelector('.pby');if(!ACC.adm&&money<PSR.PRECIO){toast('Te faltan $'+fm(PSR.PRECIO-money)+' para el Pase Papu');b.animate([{transform:'translateX(0)'},{transform:'translateX(-8px)'},{transform:'translateX(8px)'},{transform:'translateX(0)'}],{duration:260});return}
-  paConf('¿Comprar el Pase Papu por $2.5T? Conservas tu nivel y recibes al momento todo lo de los niveles que ya subiste.',async()=>{b.disabled=true;const r=await srv('pcom');b.disabled=false;if(r&&r.ok)toast('¡Pase Papu activado!')})}
+  paConf('¿Comprar el Pase Papu por $2.5T? Conservas tu nivel y se desbloquea todo lo de los niveles que ya subiste. Las bolsas y los impulsos los tienes que reclamar en 24 horas.',async()=>{b.disabled=true;const r=await srv('pcom');b.disabled=false;if(r&&r.ok){toast('¡Pase Papu activado! Ya puedes reclamar tus premios');paIr()}})}
 async function paCob(id,b){if(b.disabled)return;b.disabled=true;await srv('pcob',{id});b.disabled=false}
 async function paAdm(a,id,b){
   if(!ACC.adm||b.disabled)return;const go=async o=>{b.disabled=true;const r=await srv('padm',o);b.disabled=false;return r};
@@ -21827,11 +21864,12 @@ async function paAdm(a,id,b){
   if(a==='rul'){const r=await go({op:'rul'});if(r&&r.ok){closeSet();rulOpen()}return}
   await go({op:a,id})}
 /* ---------- boton de Misiones y numerito ---------- */
-function paBad(){const v=PS.v,b=$('misBtn');if(!b)return;let e=b.querySelector('.bdm');if(!e){e=document.createElement('i');e.className='bdm';b.appendChild(e)}let n=0;if(v){const c=paCtx();n=PSR.MIS.filter(q=>!q.soon&&!v.d.includes(q.id)&&(q.k==='cat'?paCat()>=q.n:PSR.imposible(q,v.m[q.id],c))).length;if(!n)try{if(localStorage.getItem('papu_psd')!==String(v.dy))n=-1}catch(x){}}
-  e.textContent=n>0?n:n<0?'!':'';e.classList.toggle('v',!!n);const t=PA2.el&&PA2.el.querySelector('.ptb .bd');if(t){t.textContent=n>0?n:'';t.classList.toggle('v',n>0)}}
+function paBad(){const v=PS.v,b=$('misBtn');if(!b)return;let e=b.querySelector('.bdm');if(!e){e=document.createElement('i');e.className='bdm';b.appendChild(e)}let n=0,pr=0;if(v){pr=PA2.pr=Object.keys(v.pe||{}).length;const c=paCtx();n=PSR.MIS.filter(q=>!q.soon&&!v.d.includes(q.id)&&(q.k==='cat'?paCat()>=q.n:PSR.imposible(q,v.m[q.id],c))).length;if(!n&&!pr)try{if(localStorage.getItem('papu_psd')!==String(v.dy))n=-1}catch(x){}}
+  const T=Math.max(0,n)+pr;e.textContent=T||(n<0?'!':'');e.classList.toggle('v',!!(T||n));if(PA2.el)[['m',n],['p',pr]].forEach(([k,c])=>{const t=PA2.el.querySelector('.ptb [data-t="'+k+'"] .bd');t.textContent=c>0?c:'';t.classList.toggle('v',c>0)})}
 {const s=document.createElement('style');s.textContent='body.hudnew #misBtn>.bdm{display:none;position:absolute;right:-7px;top:-7px;min-width:20px;height:20px;padding:0 4px;border-radius:12px;background:#ff3d4f;box-shadow:0 0 0 2px #fff,0 2px 4px #0006;color:#fff;font:900 13px/20px var(--wf);align-items:center;justify-content:center;pointer-events:none}body.hudnew #misBtn>.bdm.v{display:flex!important}body.mob #misBtn>.bdm{min-width:17px;height:17px;right:-5px;top:-5px;font-size:11.5px;line-height:17px}';document.head.appendChild(s)}
-PS.ui.push(()=>{const now=performance.now();if(PA2.on){PA2.t==='m'?paMis():paPase()}if(now-(PA2.bt||0)>3000){PA2.bt=now;paBad()}});
-window.openMis=()=>paOpen();$('misBtn').onclick=()=>{$('misBtn').blur();paOpen()};
+PS.ui.push(()=>{const now=performance.now();if(PA2.on){PA2.t==='m'?paMis():paPase()}if(now-(PA2.bt||0)>3000||Object.keys(paV().pe||{}).length!==PA2.pr){PA2.bt=now;paBad()}});
+/* con premios por reclamar, la banderita abre directo el pase */
+window.openMis=()=>paOpen(Object.keys(paV().pe||{}).length?'p':undefined);$('misBtn').onclick=()=>{$('misBtn').blur();openMis()};
 psW('closeSet',null,()=>{if(PA2.on)paClose()});setInterval(()=>{if(!PA2.on)return;if(psMG()){closeSet();return}paLd()},300);   /* si arranca un minijuego la ventana se quita sola */
 /*pase_ui.js@@*/
 /*@@pase_ext.js*//* ===== PASE PAPU · RULETA, TIENDA (AUTOS Y BAILES), CANDADOS Y PAPU TOKEN ===== */
